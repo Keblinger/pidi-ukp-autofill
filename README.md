@@ -2,7 +2,7 @@
 
 Asisten pengisian otomatis **Logbook UKP Rumah Sakit** pada portal Kemenkes (`internsip-logbook.kemkes.go.id`) yang dirancang khusus untuk **dokter peserta PIDI non-teknis** — cukup **klik-ganda** dan ikuti tampilan web berbahasa Indonesia di browser Anda.
 
-> **Disclaimer:** Proyek ini bersifat open-source independen (bukan aplikasi resmi Kemenkes). Seluruh proses berjalan **100% lokal di komputer Anda**. Tanggung jawab akhir atas keakuratan rekam medis & pilihan SKDI tetap berada pada dokter peserta PIDI.
+> **Disclaimer:** Proyek ini bersifat open-source independen (bukan aplikasi resmi Kemenkes). Seluruh proses berjalan **100% lokal di komputer Anda**. Tanggung jawab akhir atas keakuratan rekam medis tetap berada pada dokter peserta PIDI.
 
 ---
 
@@ -31,22 +31,22 @@ flowchart TD
 
 ## Cara Pasang (Windows & macOS)
 
-### Langkah A — Install Python (Cukup Sekali)
+### Langkah 1 — Install Python (Cukup Sekali)
 Unduh **Python 3.10–3.13** dari situs resmi: https://www.python.org/downloads/
 - **Windows (PENTING):** Saat jendela instalasi terbuka, **CENTANG kotak `Add python.exe to PATH`** di bagian bawah sebelum menekan *Install Now*.
 - **macOS:** Unduh installer macOS lalu klik *Continue* hingga selesai.
 
-### Langkah B — Download Aplikasi Ini
+### Langkah 2 — Download Aplikasi Ini
 1. Di halaman GitHub ini, klik tombol hijau **`<> Code`** → **`Download ZIP`**.
 2. Ekstrak (*Extract All*) folder tersebut ke tempat yang mudah ditemukan (mis. `Documents` atau `Desktop`).
 
-### Langkah C — Jalankan 1-Klik
+### Langkah 3 — Jalankan 1-Klik
 - **Windows:** Klik-ganda file **`JALANKAN_WINDOWS.bat`**.
 - **macOS:** Klik-ganda file **`JALANKAN_MAC.command`**.
 
 Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibutuhkan (±2–5 menit, butuh internet). Setelah selesai, browser akan otomatis membuka `http://127.0.0.1:8765`.
 
-> **Catatan:** Jangan tutup jendela hitam (Terminal/CMD) selama aplikasi sedang dipakai.
+> **Catatan:** Jangan tutup jendela hitam (Terminal MacOS/CMD di Windows) selama aplikasi sedang dipakai.
 
 ---
 
