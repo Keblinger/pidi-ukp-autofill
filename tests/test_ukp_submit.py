@@ -4,7 +4,7 @@ import unittest
 
 from playwright.sync_api import sync_playwright
 
-from core.ukp_runner import _submit_ukp_form
+from core.ukp_runner import _select_multi_diagnoses, _submit_ukp_form
 
 
 class TestUKPSubmit(unittest.TestCase):
@@ -72,3 +72,47 @@ class TestUKPSubmit(unittest.TestCase):
         with self.assertRaises(ValueError):
             _submit_ukp_form(self.page, "dry-run")
         self.assertEqual(self.posts, [])
+
+    def test_diagnosis_waits_for_exact_render_after_api(self):
+        self.page.route("**/icd/search*", lambda route: route.fulfill(
+            json={"data": {"result": [{"name": "Example  diagnosis"}]}}
+        ))
+        self.page.set_content("""
+          <div class="diagnoses">
+            <input placeholder="search">
+            <div class="max-h-[200px]"></div>
+            <span></span>
+          </div>
+          <script>
+            const field = document.querySelector("input");
+            const list = field.nextElementSibling;
+            field.onkeydown = async event => {
+              if (event.key !== "Enter") return;
+              const response = await fetch("/icd/search");
+              const hits = (await response.json()).data.result;
+              setTimeout(() => {
+                const option = document.createElement("div");
+                option.textContent = hits[0].name;
+                option.onclick = () => {
+                  list.nextElementSibling.textContent = option.textContent;
+                  list.remove();
+                  field.hidden = true;
+                };
+                list.append(option);
+              }, 600);
+            };
+          </script>
+        """)
+        terms = ["Example  diagnosis"]
+        self.assertEqual(_select_multi_diagnoses(self.page, ".diagnoses", terms, "Uji"), terms)
+        self.assertEqual(self.posts, [])
+
+    def test_empty_diagnosis_result(self):
+        self.page.route("**/icd/search*", lambda route: route.fulfill(json={"data": {"result": []}}))
+        self.page.set_content("""
+          <div class="diagnoses">
+            <input placeholder="search" onkeydown="if(event.key === 'Enter') fetch('/icd/search')">
+          </div>
+        """)
+        with self.assertRaisesRegex(ValueError, "0 hasil"):
+            _select_multi_diagnoses(self.page, ".diagnoses", ["Example"], "Uji")

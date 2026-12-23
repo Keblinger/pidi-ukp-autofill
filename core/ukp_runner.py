@@ -320,27 +320,27 @@ def _select_multi_diagnoses(page, container_selector: str, terms: list[str], fie
         search_inp.click()
         search_inp.fill("")
         search_inp.press_sequentially(term, delay=20)
-        with page.expect_response(lambda r: "/icd/search" in r.url and r.status == 200, timeout=15000):
+        with page.expect_response(lambda r: "/icd/search" in r.url and r.request.method == "GET", timeout=15000) as pending:
             search_inp.press("Enter")
-        page.wait_for_timeout(350)
+        response = pending.value
+        if response.status in (401, 403):
+            raise SessionExpiredError("Sesi pencarian ICD-10 tidak aktif. Silakan login ulang.")
+        if not response.ok:
+            raise RuntimeError(f"Pencarian ICD-10 gagal (HTTP {response.status}).")
+        hits = response.json()["data"]["result"]
+        exact = [hit for hit in hits if hit["name"].strip().casefold() == term.strip().casefold()]
+        if not exact:
+            raise ValueError(f"{field_label}: '{term}' tidak ditemukan persis di API ({len(hits)} hasil). Periksa ICD-10 di Langkah 2.")
+        if len(exact) > 1:
+            raise ValueError(f"{field_label}: '{term}' memiliki beberapa kode. Tinjau langsung di portal.")
 
         opts = container.locator(".max-h-\\[200px\\] > div")
-        cnt = opts.count()
-        clicked = False
-        for i in range(cnt):
-            opt_el = opts.nth(i)
-            if opt_el.inner_text().strip().lower() == term.lower():
-                opt_el.scroll_into_view_if_needed()
-                opt_el.click()
-                clicked = True
-                break
-        if not clicked:
-            page.keyboard.press("Escape")
-            sample = [opts.nth(i).inner_text().strip() for i in range(min(cnt, 5))]
-            raise ValueError(f"{field_label}: '{term}' tidak ditemukan persis (teratas: {sample})")
-
-        page.wait_for_timeout(350)
-        if term.lower() not in container.inner_text().lower():
+        # The browser collapses repeated spaces in the portal's labels.
+        pattern = re.compile(r"^\s*" + r"\s+".join(map(re.escape, term.split())) + r"\s*$", re.I)
+        option = opts.filter(has_text=pattern)
+        option.click(timeout=8000)
+        search_inp.wait_for(state="hidden", timeout=5000)
+        if " ".join(term.split()).casefold() not in " ".join(container.inner_text().split()).casefold():
             raise ValueError(f"{field_label}: '{term}' diklik namun tidak tampil di chip terpilih.")
         selected.append(term)
     return selected
@@ -522,6 +522,8 @@ def run_batch(
         if row_ids is not None and rid not in row_ids:
             continue
         if e.get("validation", {}).get("status") == "ERROR":
+            reasons = " | ".join(e["validation"].get("errors", []))
+            emit({"type": "skipped", "row_id": rid, "message": f"[DILEWATI] Baris #{rid} — {reasons}"})
             continue
         cur_status = records.get(rid, {}).get("status", "PENDING")
         if mode == "submit" and cur_status == "SUCCESS":

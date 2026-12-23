@@ -251,13 +251,17 @@
       border-bottom: 1px solid var(--border);
       font-size: 12.5px;
     }
+    .icd-item select { max-width: min(540px, 76vw); }
+    .icd-item > span { overflow-wrap: anywhere; }
+    #catalogHits { max-height: 230px; overflow: auto; }
+    #catalogQuery { width: min(100%, 430px); }
     footer {
       text-align: center;
       color: var(--muted);
       font-size: 12px;
       padding-bottom: 24px;
     }
-    .hidden { display: none; }
+    .hidden, a.btn.hidden { display: none; }
   </style>
 </head>
 <body>
@@ -293,6 +297,16 @@
         <a class="btn" href="/api/download/template">⬇ Download Template Excel</a>
         <a class="btn" href="/api/download/contoh">⬇ Download Contoh Fiktif (3 Kasus)</a>
       </div>
+      <div class="btn-row">
+        <button id="syncCatalog">Perbarui daftar ICD-10</button>
+        <a class="btn hidden" id="downloadCatalog" href="/api/download/icd">Unduh daftar ICD-10 (.csv)</a>
+        <span id="catalogInfo" role="status" class="desc"></span>
+      </div>
+      <p class="desc">Login di Langkah 3 sebelum memperbarui daftar. Lampirkan CSV berisi kode dan nama diagnosis bersama prompt agar rekap memakai ejaan portal.</p>
+      <div id="catalogSearch" class="hidden">
+        <input type="text" id="catalogQuery" aria-label="Cari ICD-10" placeholder="Cari kode atau nama ICD-10 di daftar lokal" />
+        <div id="catalogHits" aria-live="polite"></div>
+      </div>
       <div id="copyFeedback" class="alert alert-ok hidden">Prompt berhasil disalin! Sekarang tempel ke ChatGPT / Gemini / Claude bersama rekap anonim Anda.</div>
       <details style="margin-top: 8px;">
         <summary style="cursor:pointer; font-size:13px; color: var(--teal); font-weight:600;">Lihat isi Master Prompt</summary>
@@ -327,8 +341,8 @@
         </div>
 
         <div class="btn-row">
-          <button class="primary" id="btnVerifyIcd">🔍 Verifikasi Diagnosis ICD-10 ke Portal</button>
-          <span style="font-size:12.5px; color:var(--muted); align-self:center;">(Otomatis memperbaiki ejaan US→UK &amp; menampilkan saran bila ada istilah yang belum cocok)</span>
+          <button class="primary" id="btnVerifyIcd">🔍 Verifikasi Diagnosis ICD-10</button>
+          <span style="font-size:12.5px; color:var(--muted); align-self:center;">Jika tersedia, daftar lokal dipakai untuk memeriksa diagnosis utama dan banding. Baris dengan kesalahan dilewati.</span>
         </div>
 
         <div id="icdReport" class="hidden" style="border:1px solid var(--border); border-radius:10px; margin-top:10px; overflow:hidden;"></div>
@@ -344,6 +358,7 @@
                 <th>Pasien</th>
                 <th>BB/TB</th>
                 <th>Diagnosis Utama</th>
+                <th>Diagnosis Banding</th>
                 <th>Rujukan</th>
                 <th>Status</th>
               </tr>
@@ -487,6 +502,7 @@
           <td>${escapeHtml(f.kategori_pasien)}</td>
           <td>${escapeHtml(f.berat_badan)} / ${escapeHtml(f.tinggi_badan)}</td>
           <td>${escapeHtml((f.diagnosis_utama || []).join("; "))}</td>
+          <td>${escapeHtml((f.diagnosis_banding || []).join("; "))}</td>
           <td><span class="pill ${rjCls}">${escapeHtml(f.status_rujukan)}</span></td>
           <td title="${titleAttr}"><span class="pill ${pillCls}">${escapeHtml(v.status || "VALID")}</span>${notes.length ? `<div style="font-size:10.5px;color:#64748b;margin-top:2px;">${escapeHtml(notes[0])}</div>` : ""}</td>
         </tr>`;
@@ -505,6 +521,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Gagal upload");
+        document.getElementById("icdReport").classList.add("hidden");
         renderEntries(data);
         if (data.missing_required_columns && data.missing_required_columns.length) {
           errEl.textContent = "Kolom wajib belum ditemukan: " + data.missing_required_columns.join(", ");
@@ -524,56 +541,128 @@
     dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
     dz.addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("drag"); handleFile(e.dataTransfer.files[0]); });
 
-    document.getElementById("btnVerifyIcd").addEventListener("click", async () => {
-      const box = document.getElementById("icdReport");
-      box.classList.remove("hidden");
-      box.innerHTML = `<div style="padding:12px; font-size:13px;">Sedang memeriksa seluruh diagnosis ke API resmi Kemenkes...</div>`;
-      try {
-        const d = await api("/api/verify-icd", { method: "POST" });
-        if (!d.logged_in) {
-          box.innerHTML = `<div class="alert alert-err" style="margin:0; border:none;">${escapeHtml(d.error)}</div>`;
-          return;
-        }
-        const s = d.summary;
-        let html = `<div style="padding:10px 12px; background:#f8fafc; border-bottom:1px solid var(--border); font-size:13px;">
-          <strong>Hasil Verifikasi ICD-10:</strong> ${s.exact} Exact • ${s.auto_matched} Auto-Match (ejaan US→UK/fuzzy) • ${s.not_found} Perlu Dipilih
-        </div>`;
-        const showRows = (d.results || []).filter(r => r.status !== "EXACT");
-        if (!showRows.length) {
-          html += `<div style="padding:10px 12px; color:var(--ok-text); font-size:13px;">✅ Semua ${s.total_unique} istilah diagnosis cocok persis dengan portal Kemenkes!</div>`;
-        } else {
-          html += showRows.map((r, idx) => {
-            if (r.status === "AUTO_MATCHED") {
-              return `<div class="icd-item"><span><span class="pill pill-warn">AUTO</span> ${escapeHtml(r.original)} → <strong>${escapeHtml(r.matched)}</strong> (${escapeHtml(r.code)})</span></div>`;
-            }
-            const opts = (r.suggestions || []).map(sg => `<option value="${escapeHtml(sg.name)}">${escapeHtml(sg.code)} — ${escapeHtml(sg.name)}</option>`).join("");
-            return `<div class="icd-item">
-              <span><span class="pill pill-err">BELUM COCOK</span> <strong>${escapeHtml(r.original)}</strong></span>
-              <span style="display:flex; gap:6px; align-items:center;">
-                <select id="icdSel${idx}">${opts}</select>
-                <button onclick="applyIcdFix(${JSON.stringify(r.original).replace(/"/g,'&quot;')}, 'icdSel${idx}')">Terapkan</button>
-              </span>
-            </div>`;
-          }).join("");
-        }
-        box.innerHTML = html;
-        renderEntries(await api("/api/entries"));
-      } catch (e) {
-        box.innerHTML = `<div class="alert alert-err" style="margin:0; border:none;">${escapeHtml(e.message)}</div>`;
+    const catalogInfo = document.getElementById("catalogInfo");
+    const syncCatalog = document.getElementById("syncCatalog");
+    const query = document.getElementById("catalogQuery");
+    const verify = document.getElementById("btnVerifyIcd");
+    const report = document.getElementById("icdReport");
+    let catalog = [];
+
+    function findIcd(value) {
+      const q = value.trim().toLowerCase();
+      return q ? catalog.filter(x => x.code.toLowerCase().startsWith(q) || x.name.toLowerCase().includes(q)) : [];
+    }
+
+    query.addEventListener("input", () => {
+      const hits = findIcd(query.value);
+      const box = document.getElementById("catalogHits");
+      box.textContent = query.value.trim() ? hits.length + " hasil" + (hits.length > 30 ? " (30 pertama)" : "") : "";
+      for (const item of hits.slice(0, 30)) {
+        const row = document.createElement("div");
+        row.className = "icd-item";
+        row.textContent = item.code + " — " + item.name;
+        box.append(row);
       }
     });
 
-    window.applyIcdFix = async function(original, selId) {
-      const replacement = document.getElementById(selId)?.value;
-      if (!replacement) return;
-      await api("/api/apply-icd-fix", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ original, replacement }),
-      });
-      renderEntries(await api("/api/entries"));
-      document.getElementById("btnVerifyIcd").click();
-    };
+    async function loadCatalog() {
+      const data = await api("/api/icd-catalog");
+      catalog = data.items;
+      catalogInfo.textContent = catalog.length
+        ? catalog.length.toLocaleString("id-ID") + " entri • " + new Date(data.updated * 1000).toLocaleString("id-ID")
+        : "Belum ada daftar lokal.";
+      document.getElementById("downloadCatalog").classList.toggle("hidden", !catalog.length);
+      document.getElementById("catalogSearch").classList.toggle("hidden", !catalog.length);
+      query.dispatchEvent(new Event("input"));
+    }
+
+    syncCatalog.addEventListener("click", async () => {
+      syncCatalog.disabled = true;
+      catalogInfo.textContent = "Mengambil daftar dari portal. Proses bisa memakan waktu beberapa menit…";
+      try {
+        await api("/api/icd-catalog/sync", {method: "POST"});
+        await loadCatalog();
+        report.classList.add("hidden");
+        renderEntries(await api("/api/entries"));
+      } catch (e) {
+        catalogInfo.textContent = e.message;
+      } finally {
+        syncCatalog.disabled = false;
+      }
+    });
+
+    function reviewRow(result, loc) {
+      const row = document.createElement("div");
+      row.className = "icd-item";
+      const label = document.createElement("span");
+      label.textContent = "#" + loc.row_id + " • Diagnosis " + loc.label + " — " + result.original;
+      row.append(label);
+      if (result.status === "AMBIGUOUS") {
+        row.append("Beberapa kode memiliki nama ini. Periksa langsung di portal.");
+        return row;
+      }
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", "Pilihan untuk " + result.original);
+      const apply = document.createElement("button");
+      apply.textContent = "Terapkan ke #" + loc.row_id;
+      function showChoices(items) {
+        select.replaceChildren(new Option(items.length ? "Pilih setelah meninjau" : "Tidak ada hasil. Tinjau sumber.", ""));
+        for (const item of items.slice(0, 30)) select.add(new Option(item.code + " — " + item.name, item.name));
+        apply.disabled = true;
+      }
+      showChoices(result.suggestions);
+      if (catalog.length) {
+        const search = document.createElement("input");
+        search.type = "text";
+        search.placeholder = "Cari kode atau nama";
+        search.addEventListener("input", () => showChoices(search.value.trim() ? findIcd(search.value) : result.suggestions));
+        row.append(search);
+      }
+      select.onchange = () => { apply.disabled = !select.value; };
+      apply.onclick = async () => {
+        apply.disabled = true;
+        try {
+          await api("/api/apply-icd-fix", {
+            method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({original: result.original, replacement: select.value, row_id: loc.row_id, field: loc.field})
+          });
+          verify.click();
+        } catch (e) {
+          alert(e.message);
+          apply.disabled = false;
+        }
+      };
+      row.append(select, apply);
+      return row;
+    }
+
+    verify.addEventListener("click", async () => {
+      verify.disabled = true;
+      report.classList.remove("hidden");
+      report.textContent = "Memeriksa diagnosis utama dan banding…";
+      try {
+        const d = await api("/api/verify-icd", {method: "POST"});
+        const s = d.summary;
+        report.textContent = (d.source === "catalog" ? "Daftar lokal" : "API portal") +
+          " • " + s.exact + " cocok persis • " + s.auto_matched + " koreksi ejaan US→UK • " + s.not_found + " perlu ditinjau";
+        for (const r of d.results) {
+          if (r.status === "EXACT") continue;
+          if (r.status === "AUTO_MATCHED") {
+            const row = document.createElement("div");
+            row.className = "icd-item";
+            row.textContent = r.original + " → " + r.matched + " (" + r.code + ")";
+            report.append(row);
+          } else {
+            for (const loc of r.locations) report.append(reviewRow(r, loc));
+          }
+        }
+        renderEntries(await api("/api/entries"));
+      } catch (e) {
+        report.textContent = e.message;
+      } finally {
+        verify.disabled = false;
+      }
+    });
 
     async function refreshSession(force = false) {
       const badge = document.getElementById("sessionBadge");
@@ -606,8 +695,10 @@
 
     document.getElementById("btnCheckSession").addEventListener("click", () => refreshSession(true));
     document.getElementById("btnLogin").addEventListener("click", async () => {
-      await api("/api/login", { method: "POST" });
-      refreshSession(false);
+      try {
+        await api("/api/login", { method: "POST" });
+        refreshSession(false);
+      } catch (e) { alert(e.message); }
     });
 
     document.querySelectorAll(".mode-card").forEach(card => {
@@ -667,6 +758,7 @@
 
     (async () => {
       await loadPrompt();
+      loadCatalog().catch(e => { catalogInfo.textContent = e.message; });
       renderEntries(await api("/api/entries"));
       refreshSession(false);
       pollRunStatus();

@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from core.excel_parser import parse_tabular_file
-from core.icd_resolver import resolve_icds_live
+from core.icd_catalog import download_catalog, load_catalog, portal_session
+from core.icd_resolver import FIELDS, resolve_icds, validate_catalog
 from core.ukp_runner import check_session, open_login_browser, run_batch
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -30,7 +31,8 @@ PROFILE_DIR = ROOT_DIR / "browser_profile"
 
 ACTIVE_ENTRIES_PATH = WORK_DIR / "active_entries.json"
 STATUS_CSV_PATH = WORK_DIR / "logbook_status.csv"
-ICD_CACHE_PATH = WORK_DIR / "icd_cache.json"
+CATALOG_NAME = "icd10_portal.csv"
+CATALOG_LOCK = threading.Lock()
 
 LOCK = threading.Lock()
 STATE: dict[str, Any] = {
@@ -80,6 +82,17 @@ def _parse_row_filter(spec: str) -> set[int] | None:
         else:
             out.add(int(part))
     return out or None
+
+
+def _catalog():
+    path = WORK_DIR / CATALOG_NAME
+    return load_catalog(path) if path.exists() else None
+
+
+def _validate_icds(payload: dict) -> None:
+    items = _catalog()
+    if items is not None:
+        validate_catalog(payload, items)
 
 
 def _load_active_payload() -> dict[str, Any] | None:
@@ -159,6 +172,19 @@ class AppHandler(BaseHTTPRequestHandler):
             self._send_file(TEMPLATES_DIR / "contoh_fiktif_ukp.xlsx", "contoh_fiktif_ukp.xlsx")
             return
 
+        if path == "/api/download/icd":
+            self._send_file(WORK_DIR / CATALOG_NAME, CATALOG_NAME)
+            return
+
+        if path == "/api/icd-catalog":
+            try:
+                items = _catalog()
+                stamp = (WORK_DIR / CATALOG_NAME).stat().st_mtime if items else None
+                self._send_json(200, {"items": items or [], "updated": stamp})
+            except (OSError, ValueError) as exc:
+                self._send_json(500, {"error": str(exc)})
+            return
+
         if path == "/api/download/status-csv":
             self._send_file(STATUS_CSV_PATH, "logbook_status.csv")
             return
@@ -168,12 +194,17 @@ class AppHandler(BaseHTTPRequestHandler):
             if not payload:
                 self._send_json(200, {"loaded": False})
             else:
+                try:
+                    _validate_icds(payload)
+                except (OSError, ValueError) as exc:
+                    self._send_json(500, {"error": str(exc)})
+                    return
                 self._send_json(200, {"loaded": True, **payload})
             return
 
         if path == "/api/session":
             qs = urllib.parse.parse_qs(parsed.query)
-            if qs.get("refresh", ["0"])[0] == "1":
+            if qs.get("refresh", ["0"])[0] == "1" and not CATALOG_LOCK.locked():
                 with LOCK:
                     STATE["session"]["checking"] = True
                 res = check_session(PROFILE_DIR)
@@ -213,6 +244,10 @@ class AppHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
+        if CATALOG_LOCK.locked() and path in ("/api/login", "/api/run", "/api/verify-icd"):
+            self._send_json(409, {"error": "Tunggu pembaruan daftar ICD-10 selesai."})
+            return
+
         if path == "/api/upload":
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0:
@@ -233,11 +268,27 @@ class AppHandler(BaseHTTPRequestHandler):
             dest.write_bytes(self.rfile.read(length))
             try:
                 result = parse_tabular_file(dest)
+                _validate_icds(result)
             except Exception as exc:
                 self._send_json(400, {"error": f"Gagal membaca file: {exc}"})
                 return
             _save_active_payload(result)
             self._send_json(200, {"loaded": True, **result})
+            return
+
+        if path == "/api/icd-catalog/sync":
+            with LOCK:
+                if STATE["run"]["running"] or STATE["session"]["logging_in"] or STATE["session"]["checking"] or not CATALOG_LOCK.acquire(False):
+                    self._send_json(409, {"error": "Tunggu proses portal yang sedang berjalan selesai."})
+                    return
+            try:
+                with portal_session(PROFILE_DIR) as (page, auth):
+                    count = download_catalog(page, auth, WORK_DIR / CATALOG_NAME)
+                self._send_json(200, {"count": count})
+            except Exception as exc:
+                self._send_json(502, {"error": f"Gagal memperbarui daftar ICD-10. {exc}"})
+            finally:
+                CATALOG_LOCK.release()
             return
 
         if path == "/api/verify-icd":
@@ -246,12 +297,14 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"error": "Upload file Excel/CSV terlebih dahulu."})
                 return
             try:
-                report = resolve_icds_live(payload["entries"], PROFILE_DIR, ICD_CACHE_PATH)
+                items = _catalog()
+                report = resolve_icds(payload["entries"], PROFILE_DIR, items)
+                if items is not None:
+                    validate_catalog(payload, items)
             except Exception as exc:
                 self._send_json(500, {"error": f"Gagal verifikasi ICD-10: {exc}"})
                 return
-            if report.get("logged_in"):
-                _save_active_payload(payload)
+            _save_active_payload(payload)
             self._send_json(200, report)
             return
 
@@ -266,20 +319,29 @@ class AppHandler(BaseHTTPRequestHandler):
             if not payload:
                 self._send_json(400, {"error": "Belum ada data yang diunggah."})
                 return
-            count = 0
-            for e in payload.get("entries", []):
-                f = e.get("form_data", {})
-                for field in ("diagnosis_utama", "diagnosis_banding"):
-                    new_list = []
-                    for t in f.get(field, []):
-                        if t.strip().lower() == old_term.lower():
-                            new_list.append(new_term)
-                            count += 1
-                        else:
-                            new_list.append(t)
-                    f[field] = new_list
-            _save_active_payload(payload)
-            self._send_json(200, {"ok": True, "replaced_count": count, "original": old_term, "replacement": new_term})
+            field = body.get("field")
+            entry = next((e for e in payload["entries"] if e["row_id"] == body.get("row_id")), None)
+            if not entry or field not in FIELDS:
+                self._send_json(400, {"error": "Baris atau jenis diagnosis tidak valid."})
+                return
+            values = entry["form_data"][field]
+            index = next((i for i, term in enumerate(values) if term.strip().casefold() == old_term.casefold()), None)
+            if index is None or any(t.casefold() == new_term.casefold() for t in values):
+                self._send_json(409, {"error": "Diagnosis sudah berubah atau duplikat. Verifikasi ulang."})
+                return
+            try:
+                items = _catalog()
+                if items is not None and sum(x["name"].strip() == new_term for x in items) != 1:
+                    self._send_json(400, {"error": "Pilih nama unik dari daftar ICD-10 portal."})
+                    return
+                values[index] = new_term
+                if items is not None:
+                    validate_catalog(payload, items)
+                _save_active_payload(payload)
+            except (OSError, ValueError) as exc:
+                self._send_json(500, {"error": str(exc)})
+                return
+            self._send_json(200, {"ok": True, "replaced_count": 1})
             return
 
         if path == "/api/login":
@@ -326,6 +388,11 @@ class AppHandler(BaseHTTPRequestHandler):
             limit = int(body.get("limit") or 0) or (2 if mode == "dry-run" and not row_ids else None)
             headless = bool(body.get("headless", False))
 
+            try:
+                _validate_icds(payload)
+            except (OSError, ValueError) as exc:
+                self._send_json(500, {"error": str(exc)})
+                return
             stop_ev = threading.Event()
             with LOCK:
                 STATE["stop_event"] = stop_ev

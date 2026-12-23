@@ -52,7 +52,8 @@ Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibut
 
 ## Panduan Penggunaan
 1. **Buat Excel Standar Pakai Chatbot AI**:
-   - Klik tombol **Salin Master Prompt** di Langkah 1 Web UI.
+   - Untuk mengambil daftar ICD-10 pertama kali, login di Langkah 3 lalu klik **Perbarui daftar ICD-10** di Langkah 1. Tunggu hingga jumlah entri dan waktu pembaruan muncul. Aplikasi menyimpan kode dan nama saja di `work/icd10_portal.csv`. Jika unduhan gagal, daftar sebelumnya tetap tersedia.
+   - Cari kode atau nama di Langkah 1. Klik **Unduh daftar ICD-10 (.csv)** lalu lampirkan kamus itu bersama **Master Prompt** agar ejaan diagnosis mengikuti portal.
    - **REKOMENDASI: Hapus kolom Nama Lengkap Pasien** dari rekap SIMRS Anda demi privasi.
    - Unggah rekap anonim + tempel Master Prompt ke **ChatGPT / Gemini / Claude**.
    - Unduh file `.xlsx` hasilnya (atau salin blok kode CSV lalu simpan sebagai `.csv`).
@@ -60,7 +61,8 @@ Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibut
 2. **Upload & Validasi Excel**:
    - Tarik file `.xlsx`/`.csv` ke kotak upload di Langkah 2.
    - Periksa ringkasan (`Siap Diisi`, `Peringatan`, `Error`, `Rujuk` vs `Tidak rujuk`).
-   - Klik **Verifikasi Diagnosis ICD-10 ke Portal** (setelah login di Langkah 3).
+   - Jika daftar lokal tersedia, aplikasi memeriksa diagnosis utama dan banding saat upload dan sebelum pengisian. Baris dengan nama yang tidak ditemukan atau memiliki beberapa kode akan dilewati. Perbarui daftar bila portal berubah.
+   - Klik **Verifikasi Diagnosis ICD-10** untuk melihat rincian per baris. Tanpa daftar lokal, verifikasi ini memakai API setelah login di Langkah 3. Hanya koreksi ejaan US→UK yang cocok persis yang diterapkan otomatis. Tinjau saran terhadap sumber sebelum menerapkan perubahan pada satu baris dan satu kolom. Perubahan berlaku pada rekap aktif lokal. Mengunggah ulang file akan menggantinya.
 3. **Login Portal Kemenkes (Cukup Sekali)**:
    - Klik **Buka Browser & Login Kemenkes**, selesaikan login manual (termasuk CAPTCHA/OTP).
    - Sesi akan tersimpan lokal di folder `browser_profile/` (tidak pernah dikirim ke mana pun).
