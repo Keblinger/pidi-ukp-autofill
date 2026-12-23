@@ -398,7 +398,7 @@
           <input type="radio" name="execMode" value="submit" />
           <div>
             <strong>Kirim Data Final</strong>
-            <span>Klik tombol 'Kirim Data' langsung. Otomatis anti-duplikat bila diulang.</span>
+            <span>Setelah Anda konfirmasi, aplikasi otomatis mengeklik Kirim Data lalu Tambah untuk tiap baris. Baris berstatus SUCCESS dilewati.</span>
           </div>
         </label>
       </div>
@@ -647,7 +647,7 @@
     document.getElementById("btnStartRun").addEventListener("click", async () => {
       const mode = document.querySelector("input[name='execMode']:checked").value;
       const rows = document.getElementById("rowFilter").value.trim();
-      if (mode === "submit" && !confirm("Anda memilih KIRIM DATA FINAL ke portal Kemenkes. Sudah yakin dan sudah mengecek hasil Uji Coba / Draf?")) {
+      if (mode === "submit" && !confirm(`Kirim data final ke portal Kemenkes untuk ${rows ? "baris " + rows : "semua baris yang memenuhi syarat"}? Aplikasi akan mengeklik Kirim Data lalu Tambah secara otomatis untuk setiap baris. Pastikan data sudah Anda periksa.`)) {
         return;
       }
       try {

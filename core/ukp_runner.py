@@ -452,8 +452,12 @@ def fill_ukp_form(page, entry: dict[str, Any]) -> dict[str, Any]:
 
 
 def _submit_ukp_form(page, mode: str) -> str:
+    from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+    if mode not in ("draft", "submit"):
+        raise ValueError("Mode pengiriman UKP tidak valid.")
     btn_text = "Simpan Sebagai Draf" if mode == "draft" else "Kirim Data"
-    btn = page.locator(f"button:has-text('{btn_text}')").first
+    btn = page.get_by_role("button", name=btn_text, exact=True)
     btn.wait_for(state="visible", timeout=10000)
     btn.scroll_into_view_if_needed()
 
@@ -462,16 +466,29 @@ def _submit_ukp_form(page, mode: str) -> str:
         timeout=20000,
     ) as resp_info:
         btn.click()
-        page.wait_for_timeout(1000)
-        confirm_btn = page.locator(
-            ".swal2-confirm, [role='dialog'] button:has-text('Ya'), "
-            "[role='dialog'] button:has-text('Kirim'), [role='dialog'] button:has-text('Simpan')"
-        ).first
-        if confirm_btn.count() > 0 and confirm_btn.is_visible():
-            confirm_btn.click()
+        if mode == "submit":
+            # The UKP form and confirmation share a title. Only the dialog
+            # asks to add a new record and has a button named exactly "Tambah".
+            dialog = page.get_by_role("dialog").filter(
+                has_text=re.compile(r"menambah data UKP baru ke logbook", re.I)
+            )
+            confirm_btn = dialog.get_by_role("button", name="Tambah", exact=True)
+        else:
+            confirm_btn = page.locator(
+                ".swal2-confirm, [role='dialog'] button:has-text('Ya'), "
+                "[role='dialog'] button:has-text('Kirim'), [role='dialog'] button:has-text('Simpan')"
+            ).first
+        try:
+            confirm_btn.wait_for(state="visible", timeout=5000)
+        except PlaywrightTimeoutError:
+            # Some portal versions save immediately. Still require the API response.
+            pass
+        else:
+            if not resp_info.is_done():
+                confirm_btn.click(timeout=5000)
 
     resp = resp_info.value
-    if resp.status >= 400:
+    if not resp.ok:
         raise RuntimeError(f"API '{btn_text}' gagal (HTTP {resp.status}): {resp.text()[:250]}")
     page.wait_for_timeout(1500)
     return "DRAFT_SAVED" if mode == "draft" else "SUCCESS"

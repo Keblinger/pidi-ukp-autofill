@@ -10,6 +10,7 @@ import unittest
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -86,6 +87,17 @@ class TestCorePipeline(unittest.TestCase):
 
     def test_http_endpoints_smoke(self) -> None:
         from http.server import ThreadingHTTPServer
+
+        # Never replace the user's active workbook during the upload test.
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        paths = patch.multiple(
+            web_app, WORK_DIR=root, UPLOADS_DIR=root / "uploads",
+            ACTIVE_ENTRIES_PATH=root / "active_entries.json", STATUS_CSV_PATH=root / "status.csv",
+        )
+        paths.start()
+        self.addCleanup(paths.stop)
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), web_app.AppHandler)
         port = server.server_address[1]

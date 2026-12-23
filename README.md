@@ -67,7 +67,7 @@ Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibut
 4. **Jalankan Pengisian**:
    - Pilih **Uji Coba (Dry-Run)** dulu → cek screenshot bukti di bawah halaman.
    - Lanjut ke **Simpan Sebagai Draf** (paling disarankan) → review di portal Kemenkes.
-   - Jika sudah yakin, baru gunakan **Kirim Data Final**.
+   - Untuk **Kirim Data Final**, periksa filter baris lalu konfirmasi sekali di aplikasi. Untuk setiap baris yang diproses, aplikasi mengeklik **Kirim Data** lalu **Tambah** pada dialog **Tambah data UKP**. Tunggu hingga aplikasi menerima respons sukses dari portal. Baris berstatus `SUCCESS` akan dilewati.
 
 ---
 
