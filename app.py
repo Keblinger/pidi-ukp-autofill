@@ -1,0 +1,418 @@
+#!/usr/bin/env python3
+"""Local 1-click Web UI server for PIDI UKP Autofill (v1.0 — UKP Rumah Sakit)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import socket
+import threading
+import urllib.parse
+import webbrowser
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from core.excel_parser import parse_tabular_file
+from core.icd_resolver import resolve_icds_live
+from core.ukp_runner import check_session, open_login_browser, run_batch
+
+ROOT_DIR = Path(__file__).resolve().parent
+WEB_DIR = ROOT_DIR / "web"
+PROMPTS_DIR = ROOT_DIR / "prompts"
+TEMPLATES_DIR = ROOT_DIR / "templates"
+WORK_DIR = ROOT_DIR / "work"
+UPLOADS_DIR = ROOT_DIR / "uploads"
+LOGS_DIR = ROOT_DIR / "logs"
+PROFILE_DIR = ROOT_DIR / "browser_profile"
+
+ACTIVE_ENTRIES_PATH = WORK_DIR / "active_entries.json"
+STATUS_CSV_PATH = WORK_DIR / "logbook_status.csv"
+ICD_CACHE_PATH = WORK_DIR / "icd_cache.json"
+
+LOCK = threading.Lock()
+STATE: dict[str, Any] = {
+    "session": {"logged_in": False, "fullname": None, "checking": False, "logging_in": False, "error": None},
+    "run": {
+        "running": False,
+        "mode": None,
+        "current": 0,
+        "total": 0,
+        "ok": 0,
+        "fail": 0,
+        "logs": [],
+        "screenshots": [],
+    },
+    "stop_event": None,
+}
+
+
+def _find_free_port(preferred: int = 8765) -> int:
+    for port in range(preferred, preferred + 20):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if s.connect_ex(("127.0.0.1", port)) != 0:
+                return port
+    return 0
+
+
+def _append_log(msg: str) -> None:
+    ts = datetime.now().strftime("%H:%M:%S")
+    with LOCK:
+        STATE["run"]["logs"].append(f"[{ts}] {msg}")
+        if len(STATE["run"]["logs"]) > 200:
+            STATE["run"]["logs"] = STATE["run"]["logs"][-200:]
+
+
+def _parse_row_filter(spec: str) -> set[int] | None:
+    spec = (spec or "").strip()
+    if not spec:
+        return None
+    out: set[int] = set()
+    for part in spec.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            a, b = part.split("-", 1)
+            out.update(range(int(a.strip()), int(b.strip()) + 1))
+        else:
+            out.add(int(part))
+    return out or None
+
+
+def _load_active_payload() -> dict[str, Any] | None:
+    if not ACTIVE_ENTRIES_PATH.exists():
+        return None
+    try:
+        return json.loads(ACTIVE_ENTRIES_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def _save_active_payload(payload: dict[str, Any]) -> None:
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
+    ACTIVE_ENTRIES_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+class AppHandler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:
+        # Suppress noisy per-request polling logs in terminal
+        return
+
+    def _send_json(self, code: int, data: Any) -> None:
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_file(self, path: Path, download_name: str | None = None) -> None:
+        if not path.exists() or not path.is_file():
+            self._send_json(404, {"error": f"File tidak ditemukan: {path.name}"})
+            return
+        data = path.read_bytes()
+        ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        if download_name:
+            self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _read_json_body(self) -> dict[str, Any]:
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0:
+            return {}
+        raw = self.rfile.read(length)
+        return json.loads(raw.decode("utf-8"))
+
+    def do_GET(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path in ("/", "/index.html"):
+            self._send_file(WEB_DIR / "index.html")
+            return
+
+        if path == "/api/prompt":
+            p_file = PROMPTS_DIR / "PROMPT_BUAT_REKAP_EXCEL.md"
+            text = p_file.read_text(encoding="utf-8") if p_file.exists() else ""
+            # Extract fenced text block for clean 1-click copy
+            copy_text = text
+            if "```text" in text:
+                parts = text.split("```text", 1)[1].split("```", 1)
+                if parts:
+                    copy_text = parts[0].strip()
+            self._send_json(200, {"prompt": copy_text, "full_markdown": text})
+            return
+
+        if path == "/api/download/template":
+            self._send_file(TEMPLATES_DIR / "template_ukp.xlsx", "template_ukp.xlsx")
+            return
+
+        if path == "/api/download/contoh":
+            self._send_file(TEMPLATES_DIR / "contoh_fiktif_ukp.xlsx", "contoh_fiktif_ukp.xlsx")
+            return
+
+        if path == "/api/download/status-csv":
+            self._send_file(STATUS_CSV_PATH, "logbook_status.csv")
+            return
+
+        if path == "/api/entries":
+            payload = _load_active_payload()
+            if not payload:
+                self._send_json(200, {"loaded": False})
+            else:
+                self._send_json(200, {"loaded": True, **payload})
+            return
+
+        if path == "/api/session":
+            qs = urllib.parse.parse_qs(parsed.query)
+            if qs.get("refresh", ["0"])[0] == "1":
+                with LOCK:
+                    STATE["session"]["checking"] = True
+                res = check_session(PROFILE_DIR)
+                with LOCK:
+                    STATE["session"].update({**res, "checking": False})
+            with LOCK:
+                self._send_json(200, dict(STATE["session"]))
+            return
+
+        if path == "/api/run/status":
+            with LOCK:
+                self._send_json(200, {
+                    "running": STATE["run"]["running"],
+                    "mode": STATE["run"]["mode"],
+                    "current": STATE["run"]["current"],
+                    "total": STATE["run"]["total"],
+                    "ok": STATE["run"]["ok"],
+                    "fail": STATE["run"]["fail"],
+                    "logs": list(STATE["run"]["logs"]),
+                    "screenshots": list(STATE["run"]["screenshots"]),
+                    "has_status_csv": STATUS_CSV_PATH.exists(),
+                })
+            return
+
+        if path.startswith("/api/screenshots/"):
+            raw_name = urllib.parse.unquote(path.removeprefix("/api/screenshots/"))
+            safe_name = Path(raw_name).name
+            if not safe_name.endswith(".png"):
+                self._send_json(400, {"error": "Hanya file PNG yang diizinkan."})
+                return
+            self._send_file(LOGS_DIR / safe_name)
+            return
+
+        self._send_json(404, {"error": "Endpoint tidak ditemukan."})
+
+    def do_POST(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+
+        if path == "/api/upload":
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0:
+                self._send_json(400, {"error": "File kosong."})
+                return
+            if length > 25 * 1024 * 1024:
+                self._send_json(400, {"error": "Ukuran file maksimal 25 MB."})
+                return
+            raw_name = urllib.parse.unquote(self.headers.get("X-Filename", "upload.xlsx"))
+            safe_name = Path(raw_name).name
+            ext = Path(safe_name).suffix.lower()
+            if ext not in (".xlsx", ".xlsm", ".csv"):
+                self._send_json(400, {"error": "Gunakan file .xlsx atau .csv."})
+                return
+
+            UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+            dest = UPLOADS_DIR / safe_name
+            dest.write_bytes(self.rfile.read(length))
+            try:
+                result = parse_tabular_file(dest)
+            except Exception as exc:
+                self._send_json(400, {"error": f"Gagal membaca file: {exc}"})
+                return
+            _save_active_payload(result)
+            self._send_json(200, {"loaded": True, **result})
+            return
+
+        if path == "/api/verify-icd":
+            payload = _load_active_payload()
+            if not payload or not payload.get("entries"):
+                self._send_json(400, {"error": "Upload file Excel/CSV terlebih dahulu."})
+                return
+            try:
+                report = resolve_icds_live(payload["entries"], PROFILE_DIR, ICD_CACHE_PATH)
+            except Exception as exc:
+                self._send_json(500, {"error": f"Gagal verifikasi ICD-10: {exc}"})
+                return
+            if report.get("logged_in"):
+                _save_active_payload(payload)
+            self._send_json(200, report)
+            return
+
+        if path == "/api/apply-icd-fix":
+            body = self._read_json_body()
+            old_term = str(body.get("original", "")).strip()
+            new_term = str(body.get("replacement", "")).strip()
+            if not old_term or not new_term:
+                self._send_json(400, {"error": "Istilah lama dan pengganti wajib diisi."})
+                return
+            payload = _load_active_payload()
+            if not payload:
+                self._send_json(400, {"error": "Belum ada data yang diunggah."})
+                return
+            count = 0
+            for e in payload.get("entries", []):
+                f = e.get("form_data", {})
+                for field in ("diagnosis_utama", "diagnosis_banding"):
+                    new_list = []
+                    for t in f.get(field, []):
+                        if t.strip().lower() == old_term.lower():
+                            new_list.append(new_term)
+                            count += 1
+                        else:
+                            new_list.append(t)
+                    f[field] = new_list
+            _save_active_payload(payload)
+            self._send_json(200, {"ok": True, "replaced_count": count, "original": old_term, "replacement": new_term})
+            return
+
+        if path == "/api/login":
+            with LOCK:
+                if STATE["session"]["logging_in"]:
+                    self._send_json(409, {"error": "Jendela login sudah terbuka."})
+                    return
+                STATE["session"]["logging_in"] = True
+                STATE["session"]["error"] = None
+
+            def worker() -> None:
+                try:
+                    res = open_login_browser(PROFILE_DIR)
+                    with LOCK:
+                        STATE["session"].update({**res, "logging_in": False})
+                except Exception as exc:
+                    with LOCK:
+                        STATE["session"].update({"logged_in": False, "logging_in": False, "error": str(exc)})
+
+            threading.Thread(target=worker, daemon=True).start()
+            self._send_json(200, {"started": True})
+            return
+
+        if path == "/api/run":
+            with LOCK:
+                if STATE["run"]["running"]:
+                    self._send_json(409, {"error": "Proses pengisian sedang berjalan."})
+                    return
+            payload = _load_active_payload()
+            if not payload or not payload.get("entries"):
+                self._send_json(400, {"error": "Upload file Excel/CSV terlebih dahulu di Langkah 2."})
+                return
+
+            body = self._read_json_body()
+            mode = str(body.get("mode", "dry-run"))
+            if mode not in ("dry-run", "draft", "submit"):
+                self._send_json(400, {"error": "Mode tidak valid."})
+                return
+            try:
+                row_ids = _parse_row_filter(str(body.get("rows", "")))
+            except ValueError:
+                self._send_json(400, {"error": "Format filter baris tidak valid. Contoh: 1-2 atau 1,3,5"})
+                return
+            limit = int(body.get("limit") or 0) or (2 if mode == "dry-run" and not row_ids else None)
+            headless = bool(body.get("headless", False))
+
+            stop_ev = threading.Event()
+            with LOCK:
+                STATE["stop_event"] = stop_ev
+                STATE["run"] = {
+                    "running": True,
+                    "mode": mode,
+                    "current": 0,
+                    "total": 0,
+                    "ok": 0,
+                    "fail": 0,
+                    "logs": [],
+                    "screenshots": [],
+                }
+
+            def on_event(ev: dict[str, Any]) -> None:
+                _append_log(ev.get("message", ""))
+                with LOCK:
+                    STATE["run"]["current"] = ev.get("current", STATE["run"]["current"])
+                    STATE["run"]["total"] = ev.get("total", STATE["run"]["total"])
+                    if ev.get("type") == "row_ok":
+                        STATE["run"]["ok"] += 1
+                    elif ev.get("type") == "row_fail":
+                        STATE["run"]["fail"] += 1
+                    if ev.get("screenshot") and ev["screenshot"] not in STATE["run"]["screenshots"]:
+                        STATE["run"]["screenshots"].append(ev["screenshot"])
+
+            def worker() -> None:
+                try:
+                    run_batch(
+                        entries=payload["entries"],
+                        mode=mode,
+                        status_path=STATUS_CSV_PATH,
+                        profile_dir=PROFILE_DIR,
+                        logs_dir=LOGS_DIR,
+                        row_ids=row_ids,
+                        limit=limit,
+                        headless=headless,
+                        stop_event=stop_ev,
+                        on_event=on_event,
+                    )
+                except Exception as exc:
+                    _append_log(f"[ERROR] {exc}")
+                finally:
+                    with LOCK:
+                        STATE["run"]["running"] = False
+
+            threading.Thread(target=worker, daemon=True).start()
+            self._send_json(200, {"started": True, "mode": mode})
+            return
+
+        if path == "/api/stop":
+            with LOCK:
+                ev = STATE.get("stop_event")
+                if ev:
+                    ev.set()
+            _append_log("Meminta penghentian aman setelah baris aktif selesai...")
+            self._send_json(200, {"stopping": True})
+            return
+
+        self._send_json(404, {"error": "Endpoint tidak ditemukan."})
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="PIDI UKP Autofill Local Web UI")
+    parser.add_argument("--port", type=int, default=8765, help="Port localhost (default: 8765)")
+    parser.add_argument("--no-browser", action="store_true", help="Jangan otomatis membuka browser")
+    args = parser.parse_args()
+
+    port = _find_free_port(args.port)
+    server = ThreadingHTTPServer(("127.0.0.1", port), AppHandler)
+    url = f"http://127.0.0.1:{port}"
+    print("=" * 60)
+    print(f"PIDI UKP Autofill berjalan di: {url}")
+    print("Tekan Ctrl+C untuk menghentikan server.")
+    print("=" * 60)
+
+    if not args.no_browser:
+        threading.Timer(0.7, lambda: webbrowser.open(url)).start()
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nServer dihentikan.")
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
