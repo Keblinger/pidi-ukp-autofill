@@ -7,7 +7,7 @@ Asisten pengisian otomatis **Logbook UKP Rumah Sakit** pada portal Kemenkes (`in
 ---
 
 ## Fitur Utama
-- **Tanpa Ribet Terminal**: Cukup klik-ganda `JALANKAN_WINDOWS.bat` (Windows) atau `JALANKAN_MAC.command` (macOS) → otomatis membuka Web UI lokal di browser.
+- **No Terminal**: Cukup klik-ganda `JALANKAN_WINDOWS.bat` (Windows) atau `JALANKAN_MAC.command` (macOS) → otomatis membuka Web UI lokal di browser.
 - **Solusi Format Rekap Berbeda-beda**: Dilengkapi **Master Prompt Chatbot/LLM** (1-klik salin) untuk mengubah rekap SIMRS apa pun melalui **ChatGPT, Gemini, atau Claude** menjadi Excel/CSV standar H&P.
 - **Verifikasi ICD-10 Otomatis ke Portal**: Menormalkan ejaan medis US→UK (mis. `Hemangioma` → `Haemangioma`), membersihkan kode ICD yang menempel, dan memberi saran langsung dari database Kemenkes bila ada istilah belum cocok.
 - **Aman & Anti-Duplikat**:
@@ -21,7 +21,7 @@ Asisten pengisian otomatis **Logbook UKP Rumah Sakit** pada portal Kemenkes (`in
 
 ```mermaid
 flowchart TD
-    A["1. Rekap SIMRS Mentah (hapus nama lengkap!)"] --> B["2. Salin Master Prompt di Web UI → Tempel ke ChatGPT / Gemini / Claude"]
+    A["1. Rekap SIMRS Mentah"] --> B["2. Salin Master Prompt di Web UI → Tempel ke ChatGPT / Gemini / Claude"]
     B --> C["3. Download Excel Standar (.xlsx / .csv)"]
     C --> D["4. Upload ke Web UI → Verifikasi ICD-10 → Login Kemenkes 1x"]
     D --> E["5. Jalankan Uji Coba / Simpan Draf / Kirim Data"]
@@ -29,7 +29,7 @@ flowchart TD
 
 ---
 
-## Cara Pasang (Khusus Pemula / Windows & macOS)
+## Cara Pasang (Windows & macOS)
 
 ### Langkah A — Install Python (Cukup Sekali)
 Unduh **Python 3.10–3.13** dari situs resmi: https://www.python.org/downloads/
@@ -50,10 +50,10 @@ Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibut
 
 ---
 
-## Panduan Penggunaan Harian
+## Panduan Penggunaan
 1. **Buat Excel Standar Pakai Chatbot AI**:
    - Klik tombol **Salin Master Prompt** di Langkah 1 Web UI.
-   - **Hapus kolom Nama Lengkap Pasien** dari rekap SIMRS Anda demi privasi.
+   - **REKOMENDASI: Hapus kolom Nama Lengkap Pasien** dari rekap SIMRS Anda demi privasi.
    - Unggah rekap anonim + tempel Master Prompt ke **ChatGPT / Gemini / Claude**.
    - Unduh file `.xlsx` hasilnya (atau salin blok kode CSV lalu simpan sebagai `.csv`).
    - *Ingin mencoba dulu tanpa data sendiri?* Klik **Download Contoh Fiktif (3 Kasus)**.
