@@ -18,7 +18,7 @@ from typing import Any
 from core.excel_parser import parse_tabular_file
 from core.icd_catalog import download_catalog, load_catalog, portal_session
 from core.icd_resolver import FIELDS, resolve_icds, validate_catalog
-from core.ukp_runner import check_session, open_login_browser, run_batch
+from core.ukp_runner import active_status_csv, check_session, open_login_browser, run_batch
 
 ROOT_DIR = Path(__file__).resolve().parent
 WEB_DIR = ROOT_DIR / "web"
@@ -78,10 +78,15 @@ def _parse_row_filter(spec: str) -> set[int] | None:
             continue
         if "-" in part:
             a, b = part.split("-", 1)
-            out.update(range(int(a.strip()), int(b.strip()) + 1))
+            first, last = int(a.strip()), int(b.strip())
+            if first > last:
+                raise ValueError("Urutan filter terbalik.")
+            out.update(range(first, last + 1))
         else:
             out.add(int(part))
-    return out or None
+    if not out:
+        raise ValueError("Filter tidak berisi nomor baris.")
+    return out
 
 
 def _catalog():
@@ -186,7 +191,18 @@ class AppHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/download/status-csv":
-            self._send_file(STATUS_CSV_PATH, "logbook_status.csv")
+            payload = _load_active_payload()
+            if not payload:
+                self._send_json(404, {"error": "Belum ada rekap aktif."})
+                return
+            data = active_status_csv(STATUS_CSV_PATH, payload["entries"])
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="logbook_status.csv"')
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
             return
 
         if path == "/api/entries":
@@ -206,6 +222,9 @@ class AppHandler(BaseHTTPRequestHandler):
             qs = urllib.parse.parse_qs(parsed.query)
             if qs.get("refresh", ["0"])[0] == "1" and not CATALOG_LOCK.locked():
                 with LOCK:
+                    if STATE["run"]["running"] or STATE["session"]["logging_in"] or STATE["session"]["checking"]:
+                        self._send_json(409, {"error": "Tunggu proses portal yang sedang berjalan selesai."})
+                        return
                     STATE["session"]["checking"] = True
                 res = check_session(PROFILE_DIR)
                 with LOCK:
@@ -346,8 +365,8 @@ class AppHandler(BaseHTTPRequestHandler):
 
         if path == "/api/login":
             with LOCK:
-                if STATE["session"]["logging_in"]:
-                    self._send_json(409, {"error": "Jendela login sudah terbuka."})
+                if STATE["session"]["logging_in"] or STATE["session"]["checking"] or STATE["run"]["running"]:
+                    self._send_json(409, {"error": "Tunggu proses portal yang sedang berjalan selesai."})
                     return
                 STATE["session"]["logging_in"] = True
                 STATE["session"]["error"] = None
@@ -377,7 +396,7 @@ class AppHandler(BaseHTTPRequestHandler):
 
             body = self._read_json_body()
             mode = str(body.get("mode", "dry-run"))
-            if mode not in ("dry-run", "draft", "submit"):
+            if mode not in ("dry-run", "check", "draft", "submit"):
                 self._send_json(400, {"error": "Mode tidak valid."})
                 return
             try:
@@ -386,7 +405,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"error": "Format filter baris tidak valid. Contoh: 1-2 atau 1,3,5"})
                 return
             limit = int(body.get("limit") or 0) or (2 if mode == "dry-run" and not row_ids else None)
-            headless = bool(body.get("headless", False))
+            headless = mode == "check" or bool(body.get("headless", False))
 
             try:
                 _validate_icds(payload)
@@ -395,6 +414,10 @@ class AppHandler(BaseHTTPRequestHandler):
                 return
             stop_ev = threading.Event()
             with LOCK:
+                if (STATE["run"]["running"] or STATE["session"]["logging_in"]
+                        or STATE["session"]["checking"] or CATALOG_LOCK.locked()):
+                    self._send_json(409, {"error": "Tunggu proses portal yang sedang berjalan selesai."})
+                    return
                 STATE["stop_event"] = stop_ev
                 STATE["run"] = {
                     "running": True,
@@ -407,6 +430,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     "screenshots": [],
                 }
 
+            _append_log(f"Rekap: {payload['file_name']} • Mode: {mode}")
             def on_event(ev: dict[str, Any]) -> None:
                 _append_log(ev.get("message", ""))
                 with LOCK:

@@ -8,7 +8,23 @@ from contextlib import contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from core.schema import HOME_URL, ICD_SEARCH_URL
+from core.schema import API_ORIGIN, HOME_URL, ICD_SEARCH_URL
+
+
+def open_portal_home(page, timeout=30000) -> dict:
+    """Capture the portal session only for the official API origin."""
+    auth = {}
+
+    def capture_session(request):
+        if request.url.startswith(API_ORIGIN + "/") and "authorization" in request.headers:
+            auth["Authorization"] = request.headers["authorization"]
+
+    page.on("request", capture_session)
+    try:
+        page.goto(HOME_URL, wait_until="networkidle", timeout=timeout)
+    finally:
+        page.remove_listener("request", capture_session)
+    return auth
 
 
 @contextmanager
@@ -19,15 +35,7 @@ def portal_session(profile_dir: Path):
         ctx = p.chromium.launch_persistent_context(str(profile_dir), headless=True)
         try:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
-            auth = {}
-            origin = ICD_SEARCH_URL.split("/api/")[0] + "/"
-
-            def capture_session(request):
-                if request.url.startswith(origin) and "authorization" in request.headers:
-                    auth["Authorization"] = request.headers["authorization"]
-
-            page.on("request", capture_session)
-            page.goto(HOME_URL, wait_until="networkidle", timeout=30000)
+            auth = open_portal_home(page)
             if not auth:
                 raise RuntimeError("Silakan login ke portal Kemenkes di Langkah 3.")
             yield page, auth

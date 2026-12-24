@@ -333,7 +333,7 @@
       <div id="entriesSection" class="hidden">
         <div class="stats-grid">
           <div class="stat"><div class="val" id="statTotal">0</div><div class="lbl">Total Baris</div></div>
-          <div class="stat"><div class="val" id="statValid" style="color:var(--ok-text)">0</div><div class="lbl">Siap Diisi</div></div>
+          <div class="stat"><div class="val" id="statValid" style="color:var(--ok-text)">0</div><div class="lbl">Lolos Validasi</div></div>
           <div class="stat"><div class="val" id="statWarn" style="color:var(--warn-text)">0</div><div class="lbl">Peringatan</div></div>
           <div class="stat"><div class="val" id="statErr" style="color:var(--err-text)">0</div><div class="lbl">Error</div></div>
           <div class="stat"><div class="val" id="statRujuk">0</div><div class="lbl">Rujuk (SKDI)</div></div>
@@ -413,7 +413,7 @@
           <input type="radio" name="execMode" value="submit" />
           <div>
             <strong>Kirim Data Final</strong>
-            <span>Setelah Anda konfirmasi, aplikasi otomatis mengeklik Kirim Data lalu Tambah untuk tiap baris. Baris berstatus SUCCESS dilewati.</span>
+            <span>Setelah Anda konfirmasi, aplikasi otomatis mengeklik Kirim Data lalu Tambah untuk tiap baris. Riwayat portal diperiksa sebelum pengiriman.</span>
           </div>
         </label>
       </div>
@@ -422,13 +422,15 @@
         <label style="font-size:13px;">Filter baris (opsional):
           <input id="rowFilter" type="text" placeholder="Kosong = default (cth: 1-3 atau 1,4)" style="width:230px; margin-left:6px;" />
         </label>
+        <button id="btnCheckVisits">Cek riwayat portal</button>
         <button class="primary" id="btnStartRun">▶ Mulai Jalankan</button>
         <button class="danger" id="btnStopRun" disabled>⏹ Stop</button>
         <a id="btnDownloadCsv" class="btn hidden" href="/api/download/status-csv">⬇ Download Status CSV</a>
       </div>
 
+      <p class="desc">Cek riwayat mencocokkan nomor RM dan tanggal pelayanan tanpa menyimpan data. Pemeriksaan ini juga berjalan otomatis sebelum simpan draf atau kirim final. Lihat alasan tiap baris dilewati di log.</p>
       <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
-      <div id="progressText" style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">Belum ada proses berjalan.</div>
+      <div id="progressText" role="status" style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">Belum ada proses berjalan.</div>
       <div id="logBox" class="log-box">Log aktivitas akan tampil di sini...</div>
       <div id="gallery" class="gallery"></div>
     </section>
@@ -713,9 +715,11 @@
       const d = await api("/api/run/status");
       const pct = d.total ? Math.round((d.current / d.total) * 100) : 0;
       document.getElementById("progressFill").style.width = `${pct}%`;
-      document.getElementById("progressText").textContent = d.running
-        ? `Berjalan (${d.mode}): ${d.current}/${d.total} • OK=${d.ok} • Gagal=${d.fail}`
-        : (d.total ? `Selesai (${d.mode}): ${d.current}/${d.total} • OK=${d.ok} • Gagal=${d.fail}` : "Belum ada proses berjalan.");
+      const lastMessage = (d.logs || []).at(-1);
+      document.getElementById("progressText").textContent = d.total
+        ? `${d.running ? "Berjalan" : "Selesai"} (${d.mode}): ${d.current}/${d.total} • OK=${d.ok} • Gagal=${d.fail}`
+        : (lastMessage || (d.running ? "Menyiapkan pemeriksaan…" : "Belum ada proses berjalan."));
+      document.getElementById("btnCheckVisits").disabled = d.running;
       document.getElementById("logBox").textContent = (d.logs || []).join("\n") || "Log aktivitas akan tampil di sini...";
       document.getElementById("logBox").scrollTop = document.getElementById("logBox").scrollHeight;
       document.getElementById("btnStartRun").disabled = d.running;
@@ -735,8 +739,11 @@
       }
     }
 
-    document.getElementById("btnStartRun").addEventListener("click", async () => {
-      const mode = document.querySelector("input[name='execMode']:checked").value;
+    document.getElementById("btnCheckVisits").addEventListener("click", () => startRun("check"));
+    document.getElementById("btnStartRun").addEventListener("click", () =>
+      startRun(document.querySelector("input[name='execMode']:checked").value));
+
+    async function startRun(mode) {
       const rows = document.getElementById("rowFilter").value.trim();
       if (mode === "submit" && !confirm(`Kirim data final ke portal Kemenkes untuk ${rows ? "baris " + rows : "semua baris yang memenuhi syarat"}? Aplikasi akan mengeklik Kirim Data lalu Tambah secara otomatis untuk setiap baris. Pastikan data sudah Anda periksa.`)) {
         return;
@@ -752,7 +759,7 @@
       } catch (e) {
         alert(e.message);
       }
-    });
+    }
 
     document.getElementById("btnStopRun").addEventListener("click", () => api("/api/stop", { method: "POST" }));
 

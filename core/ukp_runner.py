@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import csv
+import io
 import random
 import re
 import threading
 import time
 from datetime import datetime
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, Callable
 
+from core.icd_catalog import open_portal_home
 from core.schema import HOME_URL
+from core.ukp_history import VisitKey, fetch_visits, matching_key, skip_reason
 
 MONTH_MAP = {
     "januari": 1, "january": 1, "jan": 1,
@@ -48,43 +52,68 @@ def _human_delay(min_s: float = 0.4, max_s: float = 1.0) -> None:
     time.sleep(random.uniform(min_s, max_s))
 
 
-def load_status_csv(path: Path) -> dict[int, dict[str, str]]:
+# Row numbers are local to an upload. Legacy CSVs already contain both visit fields.
+History = dict[VisitKey, dict[str, str]]
+
+
+def _visit_key(entry: dict) -> VisitKey:
+    form = entry["form_data"]
+    return form["no_rekam_medis"].strip(), form["tanggal_pelayanan"].strip()
+
+
+def load_status_csv(path: Path) -> History:
     if not path.exists():
         return {}
-    records: dict[int, dict[str, str]] = {}
-    with path.open("r", encoding="utf-8", newline="") as f:
+    records: History = {}
+    priority = {"SUCCESS": 3, "DRAFT_SAVED": 2, "PENDING": 0}
+    with path.open("r", encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
-            try:
-                records[int(row["row_id"])] = row
-            except (KeyError, ValueError):
+            key = row["no_rm"].strip(), row["tanggal_pelayanan"].strip()
+            if not all(key):
                 continue
+            if key not in records or priority.get(row["status"], 1) >= priority.get(records[key]["status"], 1):
+                records[key] = row
     return records
 
 
-def save_status_csv(path: Path, entries: list[dict[str, Any]], records: dict[int, dict[str, str]]) -> None:
+def _status_row(entry: dict, status: str, mode: str = "", error: str = "") -> dict[str, str]:
+    rm, date = _visit_key(entry)
+    return {
+        "row_id": str(entry["row_id"]),
+        "no_rm": rm,
+        "inisial_pasien": entry["form_data"]["inisial_pasien"],
+        "tanggal_pelayanan": date,
+        "status": status,
+        "mode": mode,
+        "timestamp": datetime.now().isoformat(timespec="seconds") if mode else "",
+        "error_message": error,
+    }
+
+
+def active_status_csv(path: Path, entries: list[dict]) -> bytes:
+    """Export just the active upload, in its current order and numbering."""
+    records = load_status_csv(path)
+    out = io.StringIO(newline="")
+    writer = csv.DictWriter(out, fieldnames=STATUS_FIELDS)
+    writer.writeheader()
+    for entry in entries:
+        row = records.get(_visit_key(entry)) or _status_row(entry, "PENDING")
+        writer.writerow(dict(row, row_id=str(entry["row_id"])))
+    return out.getvalue().encode("utf-8")
+
+
+def _record_result(path: Path, records: History, entry: dict, status: str, mode: str, error: str = "") -> None:
+    key = _visit_key(entry)
+    previous = records.get(key, {}).get("status")
+    if previous == "SUCCESS" or (previous == "DRAFT_SAVED" and status != "SUCCESS"):
+        return
+    records[key] = _status_row(entry, status, mode, error)
     path.parent.mkdir(parents=True, exist_ok=True)
-    rows_out = []
-    for e in entries:
-        rid = int(e["row_id"])
-        existing = records.get(rid)
-        if existing:
-            rows_out.append({k: existing.get(k, "") for k in STATUS_FIELDS})
-        else:
-            f = e["form_data"]
-            rows_out.append({
-                "row_id": str(rid),
-                "no_rm": f["no_rekam_medis"],
-                "inisial_pasien": f["inisial_pasien"],
-                "tanggal_pelayanan": f["tanggal_pelayanan"],
-                "status": "PENDING",
-                "mode": "",
-                "timestamp": "",
-                "error_message": "",
-            })
-    with path.open("w", encoding="utf-8", newline="") as f:
+    with NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", newline="", delete=False) as f:
         writer = csv.DictWriter(f, fieldnames=STATUS_FIELDS)
         writer.writeheader()
-        writer.writerows(rows_out)
+        writer.writerows(records.values())
+    Path(f.name).replace(path)
 
 
 def _is_logged_in(page) -> bool:
@@ -513,38 +542,35 @@ def run_batch(
         if on_event:
             on_event(payload)
 
-    logs_dir.mkdir(parents=True, exist_ok=True)
+    if mode not in ("dry-run", "check", "draft", "submit"):
+        raise ValueError("Mode tidak valid.")
     records = load_status_csv(status_path)
-
-    selected: list[dict[str, Any]] = []
-    for e in entries:
-        rid = int(e["row_id"])
+    candidates = []
+    invalid = 0
+    for entry in entries:
+        rid = int(entry["row_id"])
         if row_ids is not None and rid not in row_ids:
             continue
-        if e.get("validation", {}).get("status") == "ERROR":
-            reasons = " | ".join(e["validation"].get("errors", []))
+        if entry.get("validation", {}).get("status") == "ERROR":
+            invalid += 1
+            reasons = " | ".join(entry["validation"].get("errors", []))
             emit({"type": "skipped", "row_id": rid, "message": f"[DILEWATI] Baris #{rid} — {reasons}"})
             continue
-        cur_status = records.get(rid, {}).get("status", "PENDING")
-        if mode == "submit" and cur_status == "SUCCESS":
-            continue
-        if mode == "draft" and cur_status in ("SUCCESS", "DRAFT_SAVED"):
-            continue
-        selected.append(e)
+        candidates.append(entry)
 
-    if limit and limit > 0:
-        selected = selected[:limit]
+    def finish_check(message: str, ready: int = 0) -> dict:
+        result = {"ok": 0, "fail": 0, "total": 0, "screenshots": []}
+        emit({"type": "done", "current": 0, **result, "message": message})
+        return dict(result, ready=ready)
 
-    total = len(selected)
+    if not candidates:
+        return finish_check(f"Tidak ada baris siap. Gagal validasi: {invalid}." if invalid
+                            else "Filter tidak cocok dengan baris mana pun.")
+    if mode != "dry-run":
+        emit({"type": "checking", "message": "Memeriksa riwayat UKP RS di portal sebelum pengisian…"})
     ok_count = 0
     fail_count = 0
     screenshots: list[str] = []
-
-    if total == 0:
-        emit({"type": "done", "current": 0, "total": 0, "ok": 0, "fail": 0, "message": "Tidak ada baris yang perlu diproses."})
-        return {"ok": 0, "fail": 0, "total": 0, "screenshots": []}
-
-    emit({"type": "start", "current": 0, "total": total, "message": f"Memulai mode {mode.upper()} untuk {total} baris..."})
 
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
@@ -556,10 +582,45 @@ def run_batch(
         )
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         try:
-            page.goto(HOME_URL, wait_until="networkidle", timeout=45000)
+            auth = open_portal_home(page, timeout=45000)
             if not _is_logged_in(page):
                 raise SessionExpiredError("Belum login ke portal Kemenkes. Silakan login dulu di Langkah 3.")
 
+            selected = candidates
+            if mode != "dry-run":
+                visits = fetch_visits(page.request, auth)
+                saved = {matching_key(*k): r["status"] for k, r in records.items()
+                         if r["status"] == "DRAFT_SAVED"}
+                saved.update({matching_key(*k): "SUCCESS" for k, r in records.items()
+                              if r["status"] == "SUCCESS"})
+                selected = []
+                seen = set()
+                for entry in candidates:
+                    rid = int(entry["row_id"])
+                    key = matching_key(*_visit_key(entry))
+                    reason = skip_reason(visits.get(key, set()), saved.get(key, ""), mode)
+                    if not reason and key in seen:
+                        reason = "Nomor RM dan tanggal pelayanan berulang di file ini."
+                    if reason:
+                        emit({"type": "skipped", "row_id": rid, "message": f"[DILEWATI] Baris #{rid} — {reason}"})
+                        continue
+                    seen.add(key)
+                    selected.append(entry)
+                summary = (f"Siap: {len(selected)} • Riwayat atau duplikat: {len(candidates)-len(selected)}"
+                           f" • Gagal validasi: {invalid}")
+                if mode == "check" or not selected:
+                    if selected:
+                        ids = ", ".join(str(e["row_id"]) for e in selected)
+                        emit({"type": "ready", "message": f"Baris siap: {ids}"})
+                    return finish_check(summary + ". Tidak ada data yang disimpan.", len(selected))
+                emit({"type": "history", "message": summary})
+
+            if limit and limit > 0:
+                selected = selected[:limit]
+            total = len(selected)
+            logs_dir.mkdir(parents=True, exist_ok=True)
+            emit({"type": "start", "current": 0, "total": total,
+                  "message": f"Memulai mode {mode.upper()} untuk {total} baris..."})
             for idx, entry in enumerate(selected, start=1):
                 if stop_event and stop_event.is_set():
                     emit({"type": "stopped", "current": idx - 1, "total": total, "message": "Dihentikan aman oleh pengguna."})
@@ -578,18 +639,7 @@ def run_batch(
                         shot_name = f"dry_run_row_{rid}.png"
                         page.screenshot(path=str(logs_dir / shot_name), full_page=True)
                         screenshots.append(shot_name)
-                        if records.get(rid, {}).get("status") != "SUCCESS":
-                            records[rid] = {
-                                "row_id": str(rid),
-                                "no_rm": f["no_rekam_medis"],
-                                "inisial_pasien": f["inisial_pasien"],
-                                "tanggal_pelayanan": f["tanggal_pelayanan"],
-                                "status": "DRY_RUN_OK",
-                                "mode": mode,
-                                "timestamp": datetime.now().isoformat(timespec="seconds"),
-                                "error_message": "",
-                            }
-                        save_status_csv(status_path, entries, records)
+                        _record_result(status_path, records, entry, "DRY_RUN_OK", mode)
                         ok_count += 1
                         emit({
                             "type": "row_ok",
@@ -602,17 +652,7 @@ def run_batch(
                         })
                     else:
                         final_status = _submit_ukp_form(page, mode)
-                        records[rid] = {
-                            "row_id": str(rid),
-                            "no_rm": f["no_rekam_medis"],
-                            "inisial_pasien": f["inisial_pasien"],
-                            "tanggal_pelayanan": f["tanggal_pelayanan"],
-                            "status": final_status,
-                            "mode": mode,
-                            "timestamp": datetime.now().isoformat(timespec="seconds"),
-                            "error_message": "",
-                        }
-                        save_status_csv(status_path, entries, records)
+                        _record_result(status_path, records, entry, final_status, mode)
                         ok_count += 1
                         emit({
                             "type": "row_ok",
@@ -636,17 +676,7 @@ def run_batch(
                     except Exception:
                         err_shot = ""
                     msg = str(exc).replace("\n", " ")[:280]
-                    records[rid] = {
-                        "row_id": str(rid),
-                        "no_rm": f["no_rekam_medis"],
-                        "inisial_pasien": f["inisial_pasien"],
-                        "tanggal_pelayanan": f["tanggal_pelayanan"],
-                        "status": "FAILED",
-                        "mode": mode,
-                        "timestamp": datetime.now().isoformat(timespec="seconds"),
-                        "error_message": msg,
-                    }
-                    save_status_csv(status_path, entries, records)
+                    _record_result(status_path, records, entry, "FAILED", mode, msg)
                     emit({
                         "type": "row_fail",
                         "current": idx,
@@ -660,7 +690,6 @@ def run_batch(
                 if idx < total and not (stop_event and stop_event.is_set()):
                     time.sleep(random.uniform(2.0, 4.0))
         finally:
-            save_status_csv(status_path, entries, records)
             ctx.close()
 
     emit({

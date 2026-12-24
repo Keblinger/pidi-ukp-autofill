@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 
 HOME_URL = "https://internsip-logbook.kemkes.go.id/peserta/home"
-ICD_SEARCH_URL = "https://api-internsip-logbook.kemkes.go.id/api/participant/icd/search"
+API_ORIGIN = "https://api-internsip-logbook.kemkes.go.id"
+ICD_SEARCH_URL = API_ORIGIN + "/api/participant/icd/search"
 
 STANDARD_COLUMNS = [
     "No",

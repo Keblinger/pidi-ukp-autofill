@@ -60,13 +60,15 @@ Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibut
    - *Ingin mencoba dulu tanpa data sendiri?* Klik **Download Contoh Fiktif (3 Kasus)**.
 2. **Upload & Validasi Excel**:
    - Tarik file `.xlsx`/`.csv` ke kotak upload di Langkah 2.
-   - Periksa ringkasan (`Siap Diisi`, `Peringatan`, `Error`, `Rujuk` vs `Tidak rujuk`).
+   - Periksa ringkasan (`Lolos Validasi`, `Peringatan`, `Error`, `Rujuk` vs `Tidak rujuk`).
    - Jika daftar lokal tersedia, aplikasi memeriksa diagnosis utama dan banding saat upload dan sebelum pengisian. Baris dengan nama yang tidak ditemukan atau memiliki beberapa kode akan dilewati. Perbarui daftar bila portal berubah.
    - Klik **Verifikasi Diagnosis ICD-10** untuk melihat rincian per baris. Tanpa daftar lokal, verifikasi ini memakai API setelah login di Langkah 3. Hanya koreksi ejaan US→UK yang cocok persis yang diterapkan otomatis. Tinjau saran terhadap sumber sebelum menerapkan perubahan pada satu baris dan satu kolom. Perubahan berlaku pada rekap aktif lokal. Mengunggah ulang file akan menggantinya.
 3. **Login Portal Kemenkes (Cukup Sekali)**:
    - Klik **Buka Browser & Login Kemenkes**, selesaikan login manual (termasuk CAPTCHA/OTP).
    - Sesi akan tersimpan lokal di folder `browser_profile/` (tidak pernah dikirim ke mana pun).
 4. **Jalankan Pengisian**:
+   - Klik **Cek riwayat portal** untuk memeriksa baris pilihan tanpa membuka formulir atau mengubah data. Log menampilkan baris siap, alasan baris dilewati, dan ringkasan. Mode draf dan final otomatis melakukan pemeriksaan baru setiap kali dijalankan. Uji coba tetap dapat mengisi ulang formulir tanpa menyimpan.
+   - Aplikasi membaca seluruh daftar UKP RS akun aktif. Jika sesi kedaluwarsa atau daftar tidak lengkap, pengisian berhenti sebelum formulir dibuka. Login kembali bila perlu, lalu ulangi pemeriksaan. Kunjungan yang sudah ada di portal, termasuk draf, dilewati. Lanjutkan draf langsung di portal. Jika status sukses lokal tidak ditemukan di portal, periksa akun dan riwayat sebelum melanjutkan.
    - Pilih **Uji Coba (Dry-Run)** dulu → cek screenshot bukti di bawah halaman.
    - Lanjut ke **Simpan Sebagai Draf** (paling disarankan) → review di portal Kemenkes.
    - Untuk **Kirim Data Final**, periksa filter baris lalu konfirmasi sekali di aplikasi. Untuk setiap baris yang diproses, aplikasi mengeklik **Kirim Data** lalu **Tambah** pada dialog **Tambah data UKP**. Tunggu hingga aplikasi menerima respons sukses dari portal. Baris berstatus `SUCCESS` akan dilewati.
@@ -88,7 +90,7 @@ Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibut
 - **Muncul error "Python belum terpasang"?**
   Pastikan Anda menginstall Python 3.10–3.13 dan di Windows sudah mencentang **`Add python.exe to PATH`**, lalu restart komputer jika perlu.
 - **Bagaimana jika internet putus di tengah pengisian?**
-  Jalankan kembali saja — aplikasi membaca `work/logbook_status.csv` dan otomatis melewati baris yang sudah berstatus `SUCCESS` (atau `DRAFT_SAVED`).
+  Periksa portal sebelum mengulang jika koneksi terputus saat menyimpan. Aplikasi mencocokkan **nomor RM dan tanggal pelayanan** dengan riwayat lokal di `work/logbook_status.csv`, termasuk setelah berganti file atau mengurutkan ulang baris. Mode final melewati `SUCCESS`. Mode draf juga melewati `DRAFT_SAVED`. Untuk pencocokan, nol di depan nomor RM numerik diabaikan. Nilai di formulir tidak diubah. Jika ada dua kunjungan berbeda dengan RM dan tanggal yang sama, periksa secara manual karena aplikasi menganggapnya satu kunjungan. Unduhan status CSV hanya memuat rekap aktif.
 - **Sesi login kedaluwarsa?**
   Klik kembali **Buka Browser & Login Kemenkes** di Langkah 3.
 
