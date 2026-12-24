@@ -6,7 +6,7 @@ Aplikasi bantu isi otomatis **Logbook UKP Rumah Sakit** di website Kemenkes (`in
 
 ---
 
-## Cara Pasang
+## Instalasi
 
 Unduh aplikasi di halaman **[Download (Releases)](https://github.com/Keblinger/pidi-ukp-autofill/releases)**:
 
@@ -19,7 +19,7 @@ Setelah dibuka, tampilan aplikasi akan otomatis muncul di browser Anda.
 
 ---
 
-## Cara Pakai (4 Langkah)
+## Penggunaan
 
 1. **Rapikan data rekap pakai AI**
    Hapus kolom **Nama Pasien** demi privasi. Salin teks panduan di Langkah 1 aplikasi, lalu kirim bersama file rekap Anda ke **ChatGPT / Gemini / Claude** untuk dibuatkan file Excel yang rapi.
@@ -32,7 +32,7 @@ Setelah dibuka, tampilan aplikasi akan otomatis muncul di browser Anda.
 
 ---
 
-## Tanya Jawab Singkat
+## FAQ
 
 - **Apakah data pasien aman?**
   Ya, aplikasi hanya berjalan di laptop Anda. Cukup pastikan nama pasien sudah dihapus sebelum rekap dikirim ke ChatGPT/Gemini/Claude.
@@ -40,3 +40,5 @@ Setelah dibuka, tampilan aplikasi akan otomatis muncul di browser Anda.
   Jalankan ulang saja. Data yang sudah masuk otomatis dilewati agar tidak dobel.
 - **Mau ganti akun dokter lain?**
   Klik **Logout / Ganti Akun** di Langkah 3.
+- **Ada Masalah?**
+  Silahkan Create Issue.
