@@ -633,8 +633,17 @@ def main() -> int:
 
     if FROZEN:
         if args.check_bundle:
-            _check_bundle()
-            return 0
+            try:
+                _check_bundle()
+                return 0
+            except Exception:
+                report = os.environ.get("PIDI_BUNDLE_CHECK_LOG")
+                if not report:
+                    raise
+                import traceback
+
+                Path(report).write_text(traceback.format_exc(), encoding="utf-8")
+                return 1
         if not args.no_browser:
             return _run_desktop(args.port)
 

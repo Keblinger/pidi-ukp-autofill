@@ -36,20 +36,35 @@ jobs:
       - name: Build and verify DMG
         if: runner.os == 'macOS'
         run: python packaging/build.py --version "$PACKAGE_VERSION"
-      - name: Build and verify Windows installer
+      - name: Install Inno Setup
         if: runner.os == 'Windows'
+        timeout-minutes: 6
+        run: choco install innosetup --version=6.7.1 --yes --no-progress
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
         shell: pwsh
         run: |
-          choco install innosetup --version=6.7.1 --yes --no-progress
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
           python packaging/build.py --version $env:PACKAGE_VERSION --iscc $iscc
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify installed Windows application
+        if: runner.os == 'Windows'
+        timeout-minutes: 4
+        shell: pwsh
+        run: |
           $setup = (Get-Item "dist/PIDI-UKP-Autofill-${env:PACKAGE_VERSION}-Windows-x64-Setup.exe").FullName
           $installed = Start-Process $setup -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
           if ($installed.ExitCode -ne 0) { exit $installed.ExitCode }
           $exe = Join-Path $env:LOCALAPPDATA 'Programs\PIDI UKP Autofill\PIDI UKP Autofill.exe'
-          $check = Start-Process $exe -ArgumentList '--check-bundle' -PassThru -Wait
+          $env:PIDI_BUNDLE_CHECK_LOG = Join-Path $env:RUNNER_TEMP 'pidi-bundle-check.log'
+          $check = Start-Process $exe -ArgumentList '--check-bundle' -PassThru
+          if (!$check.WaitForExit(120000)) {
+            Stop-Process -Id $check.Id -Force
+            throw 'Installed application check timed out.'
+          }
+          if ($check.ExitCode -ne 0 -and (Test-Path $env:PIDI_BUNDLE_CHECK_LOG)) {
+            Get-Content $env:PIDI_BUNDLE_CHECK_LOG
+          }
           exit $check.ExitCode
       - name: Run regression tests
         run: python -m unittest discover -s tests

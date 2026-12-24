@@ -115,8 +115,15 @@ def main() -> None:
     else:
         app_dir = BUILD / "dist" / APP_NAME
         copy_browsers(browsers, app_dir / "playwright-browsers")
-        # A GUI executable launched directly by subprocess can still be waited on.
-        run(app_dir / f"{APP_NAME}.exe", "--check-bundle")
+        report = BUILD / "bundle-check.log"
+        report.unlink(missing_ok=True)
+        try:
+            run(app_dir / f"{APP_NAME}.exe", "--check-bundle", timeout=120,
+                env={**os.environ, "PIDI_BUNDLE_CHECK_LOG": str(report)})
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if report.is_file():
+                print(report.read_text(encoding="utf-8"), file=sys.stderr)
+            raise
         run(args.iscc, f"/DAppVersion={args.version}", ROOT / "packaging" / "windows.iss")
 
 
