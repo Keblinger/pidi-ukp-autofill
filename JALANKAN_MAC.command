@@ -3,7 +3,7 @@ set -e
 cd "$(dirname "$0")"
 
 echo "============================================================"
-echo "  PIDI UKP AUTOFILL v1.0 (Logbook Rumah Sakit Kemenkes)"
+echo "  PIDI UKP AUTOFILL v1.1 (Logbook Rumah Sakit Kemenkes)"
 echo "============================================================"
 echo ""
 

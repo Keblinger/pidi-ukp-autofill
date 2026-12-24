@@ -40,5 +40,7 @@ Setelah dibuka, tampilan aplikasi akan otomatis muncul di browser Anda.
   Jalankan ulang saja. Data yang sudah masuk otomatis dilewati agar tidak dobel.
 - **Mau ganti akun dokter lain?**
   Klik **Logout / Ganti Akun** di Langkah 3.
+- **Bagaimana cara update aplikasi ke versi terbaru?**
+  Mulai versi **1.1.0**, aplikasi otomatis memeriksa dan mengunduh pembaruan kecil (~300 KB) di latar belakang lalu mengaktifkannya saat Anda membuka aplikasi berikutnya (atau lewat tombol **Mulai Ulang Sekarang**). Data kerja dan sesi login Kemenkes tetap aman.
 - **Ada Masalah?**
   Silahkan Create Issue.

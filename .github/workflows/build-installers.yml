@@ -1,24 +1,104 @@
 name: Build installers
 
 on:
+  push:
+    tags:
+      - "v*.*.*"
   workflow_dispatch:
     inputs:
       version:
         description: "Versi paket (MAJOR.MINOR.PATCH)"
         required: true
-        default: "1.0.0"
+        default: "1.1.0"
         type: string
       platform:
         description: "Platform installer"
         default: all
         type: choice
         options: [all, windows, macos]
+      app_only:
+        description: "Rilis cepat Tier 1 saja (~300 KB, tanpa rebuild installer)"
+        default: false
+        type: boolean
+      publish_release:
+        description: "Terbitkan ke GitHub Releases"
+        default: false
+        type: boolean
+      release_notes:
+        description: "Catatan rilis singkat (pisahkan baris atau titik koma, opsional)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
+  app-payload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      should_publish: ${{ steps.meta.outputs.should_publish }}
+      build_installers: ${{ steps.meta.outputs.build_installers }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Resolve version and release mode
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+            PUBLISH="true"
+            BUILD_INST="true"
+          else
+            VER="${{ inputs.version }}"
+            PUBLISH="${{ inputs.publish_release }}"
+            if [[ "${{ inputs.app_only }}" == "true" ]]; then
+              BUILD_INST="false"
+            else
+              BUILD_INST="true"
+            fi
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "should_publish=${PUBLISH}" >> "$GITHUB_OUTPUT"
+          echo "build_installers=${BUILD_INST}" >> "$GITHUB_OUTPUT"
+      - run: python -m pip install openpyxl filelock certifi
+      - name: Run unit tests (updater + core non-browser)
+        run: python -m unittest tests/test_updater.py tests/test_core.py tests/test_icd.py
+      - name: Build and sign app payload
+        env:
+          UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
+          SHOULD_PUBLISH: ${{ steps.meta.outputs.should_publish }}
+          PACKAGE_VERSION: ${{ steps.meta.outputs.version }}
+        shell: bash
+        run: |
+          if [[ "$SHOULD_PUBLISH" == "true" && -z "$UPDATE_SIGNING_PRIVATE_KEY" ]]; then
+            echo "::error::Secret UPDATE_SIGNING_PRIVATE_KEY belum diatur di Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          EXTRA=""
+          if [[ -z "$UPDATE_SIGNING_PRIVATE_KEY" ]]; then
+            EXTRA="--allow-unsigned"
+          fi
+          python packaging/package_app_payload.py build-payload --version "$PACKAGE_VERSION" --output dist/payload $EXTRA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-payload
+          path: dist/payload/*
+          if-no-files-found: error
+
   installers:
+    needs: app-payload
+    if: needs.app-payload.outputs.build_installers == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -26,7 +106,7 @@ jobs:
     runs-on: ${{ fromJSON('{"Windows-x64":"windows-2025","macOS-arm64":"macos-15","macOS-x86_64":"macos-15-intel"}')[matrix.target] }}
     timeout-minutes: 30
     env:
-      PACKAGE_VERSION: ${{ inputs.version }}
+      PACKAGE_VERSION: ${{ needs.app-payload.outputs.version }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -77,3 +157,78 @@ jobs:
             dist/*.dmg
             dist/*-Setup.exe
           if-no-files-found: error
+
+  publish-release:
+    needs: [app-payload, installers]
+    if: ${{ !cancelled() && needs.app-payload.result == 'success' && needs.app-payload.outputs.should_publish == 'true' && (needs.installers.result == 'success' || needs.installers.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PACKAGE_VERSION: ${{ needs.app-payload.outputs.version }}
+      UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
+      RELEASE_NOTES_INPUT: ${{ inputs.release_notes }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: python -m pip install certifi
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+      - name: Generate release notes
+        shell: bash
+        run: |
+          if [[ -n "$RELEASE_NOTES_INPUT" ]]; then
+            printf '%s\n' "$RELEASE_NOTES_INPUT" | tr ';' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' | head -n 8 > release-notes.txt
+          else
+            PREV_TAG=$(git tag --list 'v*.*.*' --sort=-v:refname | grep -vx "v${PACKAGE_VERSION}" | head -n 1 || true)
+            if [[ -n "$PREV_TAG" ]]; then
+              git log "${PREV_TAG}..HEAD" --pretty=format:'%s' --no-merges | head -n 5 > release-notes.txt || true
+            else
+              git log -n 5 --pretty=format:'%s' --no-merges > release-notes.txt || true
+            fi
+            if [[ ! -s release-notes.txt ]]; then
+              echo "Pembaruan dan perbaikan stabilitas." > release-notes.txt
+            fi
+          fi
+          cat release-notes.txt
+      - name: Build and verify update manifest
+        shell: bash
+        run: |
+          mkdir -p dist/release
+          META="release-artifacts/app-payload/pidi-app-${PACKAGE_VERSION}.meta.json"
+          PAYLOAD="release-artifacts/app-payload/pidi-app-${PACKAGE_VERSION}.zip"
+          python packaging/package_app_payload.py build-manifest \
+            --version "$PACKAGE_VERSION" \
+            --payload-meta "$META" \
+            --installers-dir release-artifacts \
+            --notes-file release-notes.txt \
+            --previous-manifest-url "https://github.com/${{ github.repository }}/releases/latest/download/update-manifest.json" \
+            --output dist/release/update-manifest.json \
+            --sha256-out dist/release/SHA256SUMS.txt
+          python packaging/package_app_payload.py verify-manifest \
+            --manifest dist/release/update-manifest.json \
+            --payload "$PAYLOAD"
+          cp "$PAYLOAD" dist/release/
+          find release-artifacts -type f \( -name '*.dmg' -o -name '*-Setup.exe' \) -exec cp {} dist/release/ \;
+          ls -lh dist/release
+      - name: Publish GitHub Release
+        shell: bash
+        run: |
+          TAG="v${PACKAGE_VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/release/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.txt --latest
+          else
+            gh release create "$TAG" dist/release/* \
+              --target "${GITHUB_SHA}" \
+              --title "PIDI UKP Autofill ${TAG}" \
+              --notes-file release-notes.txt \
+              --latest
+          fi

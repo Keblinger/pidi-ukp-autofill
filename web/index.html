@@ -262,6 +262,19 @@
       padding-bottom: 24px;
     }
     .hidden, a.btn.hidden { display: none; }
+    .update-banner { margin: 0; }
+    .update-banner ul { margin: 6px 0 0 18px; padding: 0; }
+    .update-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    .update-link {
+      background: transparent;
+      border: 0;
+      color: var(--teal-dark);
+      padding: 0 4px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: underline;
+    }
+    .update-link:hover { background: transparent; color: var(--teal); }
   </style>
 </head>
 <body>
@@ -278,6 +291,8 @@
   </header>
 
   <main>
+    <div id="updateBanner" class="alert alert-ok update-banner hidden" role="status" aria-live="polite"></div>
+
     <!-- STEP 1 -->
     <section class="card">
       <div class="step-header">
@@ -439,7 +454,9 @@
   </main>
 
   <footer>
-    PIDI UKP Autofill v1.0 (Open-Source MIT) • Bukan aplikasi resmi Kemenkes • Tanggung jawab verifikasi medis tetap pada dokter peserta PIDI.
+    <span id="appVersion">PIDI UKP Autofill</span> (Open-Source MIT) • Bukan aplikasi resmi Kemenkes • Tanggung jawab verifikasi medis tetap pada dokter peserta PIDI.
+    • <button type="button" id="btnCheckUpdate" class="update-link">Cek pembaruan</button>
+    <span id="updateCheckNote"></span>
   </footer>
 
   <script>
@@ -682,6 +699,10 @@
 
     function updateSessionButtons() {
       login.disabled = checkSession.disabled = logout.disabled = sessionBusy || runBusy || syncCatalog.disabled;
+      const restartBtn = document.getElementById("btnUpdateRestart");
+      if (restartBtn) restartBtn.disabled = sessionBusy || runBusy;
+      const installBtn = document.getElementById("btnUpdateInstall");
+      if (installBtn) installBtn.disabled = sessionBusy || runBusy;
     }
 
     async function refreshSession(force = false) {
@@ -813,11 +834,184 @@
 
     document.getElementById("btnStopRun").addEventListener("click", () => api("/api/stop", { method: "POST" }));
 
+    const updateBanner = document.getElementById("updateBanner");
+    const appVersionEl = document.getElementById("appVersion");
+    const btnCheckUpdate = document.getElementById("btnCheckUpdate");
+    const updateCheckNote = document.getElementById("updateCheckNote");
+    let updatePollTimer = null;
+    let updateBannerDismissed = null;
+    let manualUpdateCheck = false;
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return "";
+      if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    }
+
+    function renderNotesList(notes) {
+      if (!Array.isArray(notes) || !notes.length) return "";
+      return `<ul>${notes.map(n => `<li>${escapeHtml(n)}</li>`).join("")}</ul>`;
+    }
+
+    async function waitForRestart(targetVersion) {
+      updateBanner.className = "alert alert-ok update-banner";
+      updateBanner.classList.remove("hidden");
+      updateBanner.textContent = `Memulai ulang aplikasi ke v${targetVersion}...`;
+      const deadline = Date.now() + 25000;
+      await new Promise(r => setTimeout(r, 900));
+      while (Date.now() < deadline) {
+        try {
+          const res = await fetch("/api/update/status", { cache: "no-store" });
+          if (res.ok) {
+            const st = await res.json();
+            if (st.current_version === targetVersion || st.state !== "staged") {
+              location.reload();
+              return;
+            }
+          }
+        } catch {
+          // Server is restarting; keep polling.
+        }
+        await new Promise(r => setTimeout(r, 600));
+      }
+      updateBanner.textContent = "Aplikasi sedang dimulai ulang. Muat ulang halaman ini secara manual jika belum berubah.";
+    }
+
+    function scheduleUpdatePoll(ms) {
+      if (updatePollTimer) clearTimeout(updatePollTimer);
+      updatePollTimer = setTimeout(() => loadUpdateStatus(), ms);
+    }
+
+    function renderUpdateBanner(d) {
+      if (!d) return;
+      appVersionEl.textContent = `PIDI UKP Autofill v${d.current_version}`;
+      const busy = d.state === "checking" || d.state === "downloading" || d.state === "installer_downloading";
+      btnCheckUpdate.disabled = busy;
+      if (d.state === "checking") {
+        updateCheckNote.textContent = manualUpdateCheck ? "Memeriksa..." : "";
+      } else if (d.state === "up_to_date" && manualUpdateCheck) {
+        updateCheckNote.textContent = `Sudah versi terbaru (v${d.current_version}).`;
+        manualUpdateCheck = false;
+      } else if (d.state === "error" && manualUpdateCheck) {
+        updateCheckNote.textContent = d.error || "Gagal memeriksa pembaruan.";
+        manualUpdateCheck = false;
+      } else if (!busy && d.state !== "idle") {
+        updateCheckNote.textContent = "";
+        manualUpdateCheck = false;
+      }
+
+      if (d.state === "staged" && d.staged_version && updateBannerDismissed !== d.staged_version) {
+        updateBanner.className = "alert alert-ok update-banner";
+        updateBanner.innerHTML =
+          `<strong>Pembaruan v${escapeHtml(d.staged_version)} siap digunakan.</strong> ` +
+          `Paket sudah diunduh di latar belakang dan akan aktif otomatis saat aplikasi dibuka kembali.` +
+          renderNotesList(d.notes) +
+          `<div class="update-actions">` +
+          `<button type="button" class="primary" id="btnUpdateRestart">Mulai Ulang Sekarang</button>` +
+          `<button type="button" id="btnUpdateDismiss">Nanti Saja</button>` +
+          `</div>`;
+        updateBanner.classList.remove("hidden");
+        const restartBtn = document.getElementById("btnUpdateRestart");
+        restartBtn.disabled = sessionBusy || runBusy;
+        restartBtn.addEventListener("click", async () => {
+          restartBtn.disabled = true;
+          try {
+            await api("/api/update/restart", { method: "POST" });
+            waitForRestart(d.staged_version);
+          } catch (e) {
+            restartBtn.disabled = sessionBusy || runBusy;
+            alert(e.message);
+          }
+        });
+        document.getElementById("btnUpdateDismiss").addEventListener("click", () => {
+          updateBannerDismissed = d.staged_version;
+          updateBanner.classList.add("hidden");
+        });
+      } else if (d.state === "installer_available" || d.state === "installer_downloading" || d.state === "installer_ready") {
+        const sizeLabel = formatBytes(d.download_bytes);
+        const relUrl = escapeHtml(d.release_url || "https://github.com/Keblinger/pidi-ukp-autofill/releases");
+        updateBanner.className = "alert alert-warn update-banner";
+        let body = `<strong>Pembaruan besar v${escapeHtml(d.latest_version)} tersedia${sizeLabel ? ` (${sizeLabel})` : ""}.</strong> ` +
+          `Versi ini memperbarui komponen inti aplikasi.` +
+          renderNotesList(d.notes);
+        if (d.error) body += `<div style="margin-top:6px;color:var(--err-text);">${escapeHtml(d.error)}</div>`;
+        if (d.state === "installer_downloading") {
+          body += `<div class="progress-bar" style="margin-top:8px;"><div class="progress-fill" style="width:${Number(d.progress_pct) || 0}%"></div></div>` +
+            `<div>Mengunduh installer... ${Number(d.progress_pct) || 0}%</div>`;
+        } else if (d.state === "installer_ready") {
+          body += `<div style="margin-top:8px;">${escapeHtml(d.message || "Installer siap dijalankan.")}</div>`;
+        } else if (d.frozen) {
+          body += `<div class="update-actions">` +
+            `<button type="button" class="primary" id="btnUpdateInstall">Unduh &amp; Pasang</button>` +
+            `<a class="btn" href="${relUrl}" target="_blank" rel="noopener">Halaman Releases</a>` +
+            `</div>`;
+        } else {
+          body += `<div class="update-actions"><a class="btn" href="${relUrl}" target="_blank" rel="noopener">Unduh dari Releases</a></div>`;
+        }
+        updateBanner.innerHTML = body;
+        updateBanner.classList.remove("hidden");
+        const installBtn = document.getElementById("btnUpdateInstall");
+        if (installBtn) {
+          installBtn.disabled = sessionBusy || runBusy;
+          installBtn.addEventListener("click", async () => {
+            installBtn.disabled = true;
+            try {
+              await api("/api/update/install-runtime", { method: "POST" });
+              scheduleUpdatePoll(800);
+            } catch (e) {
+              installBtn.disabled = sessionBusy || runBusy;
+              alert(e.message);
+            }
+          });
+        }
+      } else if (d.state === "available_source" && d.latest_version) {
+        const relUrl = escapeHtml(d.release_url || "https://github.com/Keblinger/pidi-ukp-autofill/releases");
+        updateBanner.className = "alert alert-warn update-banner";
+        updateBanner.innerHTML =
+          `<strong>Versi baru v${escapeHtml(d.latest_version)} tersedia.</strong> ` +
+          `Anda menjalankan mode source; lakukan <code>git pull</code> atau lihat <a href="${relUrl}" target="_blank" rel="noopener">GitHub Releases</a>.` +
+          renderNotesList(d.notes);
+        updateBanner.classList.remove("hidden");
+      } else {
+        updateBanner.classList.add("hidden");
+      }
+    }
+
+    async function loadUpdateStatus() {
+      try {
+        const d = await api("/api/update/status");
+        renderUpdateBanner(d);
+        if (d.state === "checking" || d.state === "downloading" || d.state === "installer_downloading") {
+          scheduleUpdatePoll(1200);
+        }
+      } catch {
+        // Ignore transient status failures on page load.
+      }
+    }
+
+    btnCheckUpdate.addEventListener("click", async () => {
+      manualUpdateCheck = true;
+      updateBannerDismissed = null;
+      btnCheckUpdate.disabled = true;
+      updateCheckNote.textContent = "Memeriksa...";
+      try {
+        const d = await api("/api/update/check", { method: "POST" });
+        renderUpdateBanner(d);
+        scheduleUpdatePoll(1000);
+      } catch (e) {
+        btnCheckUpdate.disabled = false;
+        updateCheckNote.textContent = e.message;
+        manualUpdateCheck = false;
+      }
+    });
+
     (async () => {
       await loadPrompt();
       loadCatalog().catch(e => { catalogInfo.textContent = e.message; });
       refreshSession();
       pollRunStatus();
+      loadUpdateStatus();
+      setTimeout(loadUpdateStatus, 5000);
       renderEntries(await api("/api/entries"));
     })();
   </script>

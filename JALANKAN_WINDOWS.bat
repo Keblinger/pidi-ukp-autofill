@@ -4,7 +4,7 @@ cd /d "%~dp0"
 title PIDI UKP Autofill - Logbook Kemenkes (RS)
 
 echo ============================================================
-echo   PIDI UKP AUTOFILL v1.0 (Logbook Rumah Sakit Kemenkes)
+echo   PIDI UKP AUTOFILL v1.1 (Logbook Rumah Sakit Kemenkes)
 echo ============================================================
 echo.
 

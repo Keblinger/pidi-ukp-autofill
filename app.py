@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local 1-click Web UI server for PIDI UKP Autofill (v1.0 — UKP Rumah Sakit)."""
+"""Local 1-click Web UI server for PIDI UKP Autofill (UKP Rumah Sakit)."""
 
 from __future__ import annotations
 
@@ -22,6 +22,8 @@ from core.excel_parser import parse_tabular_file
 from core.icd_catalog import download_catalog, load_catalog, portal_session
 from core.icd_resolver import FIELDS, resolve_icds, validate_catalog
 from core.ukp_runner import active_status_csv, check_session, open_login_browser, run_batch
+from core.updater import UpdateManager, _ssl_context
+from core.version import APP_VERSION, EXIT_CODE_RESTART, RUNTIME_ABI
 
 ROOT_DIR = Path(__file__).resolve().parent
 WEB_DIR = ROOT_DIR / "web"
@@ -54,6 +56,13 @@ BUNDLED_CATALOG = ROOT_DIR / "data" / CATALOG_NAME
 # keep their own busy flags after the HTTP request has returned.
 ACTION_LOCK = threading.Lock()
 LOCK = threading.Lock()
+UPDATE_MANAGER = UpdateManager(
+    updates_dir=DATA_DIR / "updates",
+    current_version=APP_VERSION,
+    runtime_abi=RUNTIME_ABI,
+    frozen=FROZEN,
+)
+_DESKTOP_CONTROLS: dict[str, Any] = {"request_restart": None, "request_exit": None}
 
 
 def _empty_session() -> dict[str, Any]:
@@ -213,6 +222,10 @@ class AppHandler(BaseHTTPRequestHandler):
             self._send_file(WEB_DIR / "index.html")
             return
 
+        if path == "/api/update/status":
+            self._send_json(200, UPDATE_MANAGER.get_status())
+            return
+
         if path == "/api/prompt":
             p_file = PROMPTS_DIR / "PROMPT_BUAT_REKAP_EXCEL.md"
             text = p_file.read_text(encoding="utf-8") if p_file.exists() else ""
@@ -326,6 +339,14 @@ class AppHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
+        if path == "/api/update/check":
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self._send_json(403, {"error": "Permintaan hanya dapat dilakukan dari aplikasi."})
+                return
+            UPDATE_MANAGER.start_check_async(force=True)
+            self._send_json(200, UPDATE_MANAGER.get_status())
+            return
+
         if path == "/api/stop":
             with LOCK:
                 ev = STATE.get("stop_event")
@@ -348,6 +369,34 @@ class AppHandler(BaseHTTPRequestHandler):
             ACTION_LOCK.release()
 
     def _handle_action(self, path: str) -> None:
+        if path == "/api/update/restart":
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self._send_json(403, {"error": "Permintaan hanya dapat dilakukan dari aplikasi."})
+                return
+            status = UPDATE_MANAGER.get_status()
+            restart_cb = _DESKTOP_CONTROLS.get("request_restart")
+            if not FROZEN or not status.get("staged_version") or not callable(restart_cb):
+                self._send_json(400, {"error": "Belum ada pembaruan siap pasang yang dapat dimulai ulang."})
+                return
+            restart_cb()
+            self._send_json(200, {"restarting": True, "target_version": status["staged_version"]})
+            return
+
+        if path == "/api/update/install-runtime":
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self._send_json(403, {"error": "Permintaan hanya dapat dilakukan dari aplikasi."})
+                return
+            if not FROZEN:
+                self._send_json(400, {"error": "Pembaruan installer otomatis hanya tersedia pada aplikasi terpasang."})
+                return
+            try:
+                status = UPDATE_MANAGER.start_installer_update(_DESKTOP_CONTROLS.get("request_exit"))
+            except RuntimeError as exc:
+                self._send_json(400, {"error": str(exc)})
+                return
+            self._send_json(200, {"started": True, **status})
+            return
+
         if path == "/api/logout":
             if self.headers.get("Sec-Fetch-Site") == "cross-site":
                 self._send_json(403, {"error": "Logout hanya dapat dilakukan dari aplikasi."})
@@ -537,7 +586,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Endpoint tidak ditemukan."})
 
 
-def _run_desktop(port: int) -> int:
+def _run_desktop(port: int, open_browser: bool = True) -> int:
     import tkinter as tk
     from tkinter import messagebox, ttk
 
@@ -545,11 +594,26 @@ def _run_desktop(port: int) -> int:
 
     window = tk.Tk()
     window.withdraw()
+    restart_requested = False
+    update_timer: threading.Timer | None = None
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         with FileLock(DATA_DIR / "instance.lock", timeout=0):
             with ThreadingHTTPServer(("127.0.0.1", _find_free_port(port)), AppHandler) as server:
                 url = f"http://127.0.0.1:{server.server_port}"
+                UPDATE_MANAGER.mark_boot_healthy()
+
+                def request_restart() -> None:
+                    nonlocal restart_requested
+                    restart_requested = True
+                    os.environ["PIDI_RESTART_PORT"] = str(server.server_port)
+                    window.after(150, window.quit)
+
+                def request_exit() -> None:
+                    window.after(150, window.quit)
+
+                _DESKTOP_CONTROLS["request_restart"] = request_restart
+                _DESKTOP_CONTROLS["request_exit"] = request_exit
 
                 def close_window() -> None:
                     with LOCK:
@@ -559,22 +623,52 @@ def _run_desktop(port: int) -> int:
                         return
                     window.quit()
 
-                window.title("PIDI UKP Autofill")
+                window.title(f"PIDI UKP Autofill v{APP_VERSION}")
                 window.protocol("WM_DELETE_WINDOW", close_window)
                 if sys.platform == "darwin":
                     window.createcommand("::tk::mac::Quit", close_window)
                 frame = ttk.Frame(window, padding=24)
                 frame.pack()
-                ttk.Label(frame, text="PIDI UKP Autofill berjalan di browser.").pack(pady=(0, 12))
+                ttk.Label(frame, text=f"PIDI UKP Autofill v{APP_VERSION} berjalan di browser.").pack(pady=(0, 6))
+                update_label = ttk.Label(frame, text="", foreground="#0f766e")
+                update_label.pack(pady=(0, 10))
                 ttk.Button(frame, text="Buka di Browser", command=lambda: webbrowser.open(url)).pack(fill="x")
                 ttk.Button(frame, text="Keluar", command=close_window).pack(fill="x", pady=(8, 0))
+
+                def refresh_update_label() -> None:
+                    st = UPDATE_MANAGER.get_status()
+                    state = st.get("state")
+                    if state == "staged" and st.get("staged_version"):
+                        update_label.config(
+                            text=f"Update v{st['staged_version']} siap saat aplikasi dibuka berikutnya."
+                        )
+                    elif state == "downloading":
+                        update_label.config(text=f"Mengunduh pembaruan v{st.get('latest_version')}...")
+                    elif state == "installer_available" and st.get("latest_version"):
+                        update_label.config(text=f"Installer v{st['latest_version']} tersedia di halaman browser.")
+                    elif state == "installer_downloading":
+                        update_label.config(text=f"Mengunduh installer ({st.get('progress_pct', 0)}%)...")
+                    else:
+                        update_label.config(text="")
+                    window.after(3000, refresh_update_label)
+
                 server_thread = threading.Thread(target=server.serve_forever, daemon=True)
                 server_thread.start()
+                if os.environ.get("PIDI_DISABLE_AUTO_UPDATE") != "1":
+                    update_timer = threading.Timer(3.0, UPDATE_MANAGER.start_check_async, kwargs={"force": False})
+                    update_timer.daemon = True
+                    update_timer.start()
                 try:
                     window.deiconify()
-                    window.after(100, webbrowser.open, url)
+                    refresh_update_label()
+                    if open_browser:
+                        window.after(100, webbrowser.open, url)
                     window.mainloop()
                 finally:
+                    if update_timer is not None:
+                        update_timer.cancel()
+                    _DESKTOP_CONTROLS["request_restart"] = None
+                    _DESKTOP_CONTROLS["request_exit"] = None
                     server.shutdown()
                     server_thread.join()
     except Timeout:
@@ -584,7 +678,7 @@ def _run_desktop(port: int) -> int:
         return 1
     finally:
         window.destroy()
-    return 0
+    return EXIT_CODE_RESTART if restart_requested else 0
 
 
 def _check_bundle() -> None:
@@ -595,6 +689,7 @@ def _check_bundle() -> None:
     from playwright.sync_api import sync_playwright
 
     Tcl()
+    _ssl_context()
     with ThreadingHTTPServer(("127.0.0.1", 0), AppHandler) as server:
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
@@ -604,6 +699,10 @@ def _check_bundle() -> None:
                 with urlopen(base_url + route, timeout=10) as response:
                     if not response.read():
                         raise RuntimeError(f"Resource kosong: {route}")
+            with urlopen(base_url + "/api/update/status", timeout=10) as response:
+                update_data = json.loads(response.read().decode("utf-8"))
+                if response.status != 200 or update_data.get("current_version") != APP_VERSION:
+                    raise RuntimeError("Status versi updater tidak sesuai.")
             with sync_playwright() as playwright:
                 if not Path(playwright.chromium.executable_path).is_file():
                     raise RuntimeError("Chromium untuk login tidak ditemukan.")
@@ -623,13 +722,15 @@ def _check_bundle() -> None:
             thread.join()
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="PIDI UKP Autofill Local Web UI")
     parser.add_argument("--port", type=int, default=8765, help="Port localhost (default: 8765)")
     parser.add_argument("--no-browser", action="store_true", help="Jangan otomatis membuka browser")
+    parser.add_argument("--skip-open-browser", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--wait-pid", type=int, default=None, help=argparse.SUPPRESS)
     if FROZEN:
         parser.add_argument("--check-bundle", action="store_true", help=argparse.SUPPRESS)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if FROZEN:
         if args.check_bundle:
@@ -645,17 +746,17 @@ def main() -> int:
                 Path(report).write_text(traceback.format_exc(), encoding="utf-8")
                 return 1
         if not args.no_browser:
-            return _run_desktop(args.port)
+            return _run_desktop(args.port, open_browser=not args.skip_open_browser)
 
     port = _find_free_port(args.port)
     server = ThreadingHTTPServer(("127.0.0.1", port), AppHandler)
     url = f"http://127.0.0.1:{server.server_port}"
     print("=" * 60)
-    print(f"PIDI UKP Autofill berjalan di: {url}")
+    print(f"PIDI UKP Autofill v{APP_VERSION} berjalan di: {url}")
     print("Tekan Ctrl+C untuk menghentikan server.")
     print("=" * 60)
 
-    if not args.no_browser:
+    if not args.no_browser and not args.skip_open_browser:
         threading.Timer(0.7, lambda: webbrowser.open(url)).start()
 
     try:

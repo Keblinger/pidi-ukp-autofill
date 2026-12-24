@@ -17,6 +17,10 @@ Compression=lzma2
 SolidCompression=yes
 RestartApplications=no
 
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\playwright-browsers"
+
 [Files]
 Source: "..\build\packaging\dist\PIDI UKP Autofill\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -25,3 +29,20 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Buka {#AppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Flags: nowait skipifnotsilent; Check: ShouldAutoStart
+
+[Code]
+function ShouldAutoStart(): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+  begin
+    if CompareText(ParamStr(I), '/AUTOSTART') = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
