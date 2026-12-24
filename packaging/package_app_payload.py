@@ -203,16 +203,53 @@ def _read_notes(notes_file: str | None) -> list[str]:
     return notes
 
 
-def _fetch_previous_installers(url: str) -> dict:
+def _fetch_previous_installers(url: str, target_version: str, seed: bytes | None) -> dict:
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "PIDI-Release-Builder/1"})
         with urllib.request.urlopen(req, context=_ssl_context(), timeout=15) as resp:
             raw = json.loads(resp.read().decode("utf-8"))
-        installers = raw.get("installers", {})
-        return installers if isinstance(installers, dict) else {}
+        prev = parse_manifest(raw)
     except (urllib.error.URLError, OSError, ValueError) as exc:
         print(f"Peringatan: tidak bisa memuat installers dari manifest sebelumnya ({exc}).", file=sys.stderr)
         return {}
+
+    prev_version = prev["version"]
+    configured_pub = runtime_config.UPDATE_PUBLIC_KEY.strip()
+    carried: dict[str, dict] = {}
+    for platform_key, entry in prev.get("installers", {}).items():
+        if not isinstance(entry, dict):
+            continue
+        inst_url = str(entry.get("url", "")).strip()
+        size = entry.get("size")
+        sha256_hex = str(entry.get("sha256", "")).strip().lower()
+        if (
+            not inst_url
+            or not isinstance(size, int)
+            or isinstance(size, bool)
+            or size <= 0
+            or not re.fullmatch(r"[0-9a-f]{64}", sha256_hex)
+        ):
+            print(f"Peringatan: entri installer sebelumnya tidak valid ({platform_key}).", file=sys.stderr)
+            continue
+        if configured_pub:
+            prev_msg = installer_signing_message(prev_version, platform_key, sha256_hex, size)
+            if not _verify_ed25519_hex(configured_pub, prev_msg, str(entry.get("sig_ed25519", ""))):
+                print(
+                    f"Peringatan: tanda tangan installer sebelumnya tidak valid ({platform_key}), dilewati.",
+                    file=sys.stderr,
+                )
+                continue
+        sig_hex = ""
+        if seed is not None:
+            new_msg = installer_signing_message(target_version, platform_key, sha256_hex, size)
+            sig_hex = ed25519.sign(seed, new_msg).hex()
+        carried[platform_key] = {
+            "url": inst_url,
+            "size": size,
+            "sha256": sha256_hex,
+            "sig_ed25519": sig_hex,
+        }
+    return carried
 
 
 def _cmd_build_manifest(args: argparse.Namespace) -> int:
@@ -250,7 +287,7 @@ def _cmd_build_manifest(args: argparse.Namespace) -> int:
             sha_lines.append(f"{sha256_hex}  {target_name}")
 
     if not installers and args.previous_manifest_url:
-        installers = _fetch_previous_installers(args.previous_manifest_url)
+        installers = _fetch_previous_installers(args.previous_manifest_url, version, seed)
 
     notes = _read_notes(args.notes_file) or ["Pembaruan dan perbaikan stabilitas."]
     manifest = {

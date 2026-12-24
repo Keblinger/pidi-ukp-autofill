@@ -30,34 +30,45 @@ Aplikasi ini memakai **2-Tier Hybrid Automatic Update** dengan **auto-download d
 
 ---
 
-## Bagian 2 — Setelah Merge PR: Kirim Update Baru ke User (`v1.1.1`, `v1.1.2`, dst.)
+## Bagian 2 — Alur Harian (`dev` → `main` Otomatis Rilis Update)
 
-Setiap kali Anda selesai **merge PR** ke branch `main`:
+Struktur branch repository:
+- **`dev`**: branch kerja harian & PR fitur/perbaikan (tidak merilis ke user).
+- **`main`**: branch produksi. **Setiap merge dari `dev` → `main` otomatis merilis update baru ke user.**
 
-### Cara A — Lewat GitHub Web (Paling Mudah, ~2 Menit untuk Hotfix)
-1. Pastikan `APP_VERSION` di [`core/version.py`](../core/version.py) sudah dinaikkan (misalnya `"1.1.0"` → `"1.1.1"`). Anda bisa menaikkannya di dalam PR sebelum merge, atau langsung klik **Edit** pada `core/version.py` di branch `main` GitHub.
-2. Buka tab **Actions** → pilih workflow **Build installers** → klik **Run workflow**.
-3. Isi input:
-   - `version`: sama persis dengan `APP_VERSION`, misal `1.1.1`
+### Cara Utama — Merge PR `dev` → `main` (Otomatis Penuh)
+1. Kerjakan perubahan di branch `dev` (atau feature branch → PR ke `dev`).
+2. Buat Pull Request dari **`dev` → `main`**. CI otomatis menjalankan unit test tanpa menerbitkan rilis.
+3. Klik **Merge pull request** ke `main`. GitHub Actions otomatis:
+   - Mendeteksi file yang berubah sejak tag rilis terakhir (`v*.*.*`).
+   - **Auto-bump versi**: jika `APP_VERSION` di [`core/version.py`](../core/version.py) belum diubah manual, PATCH otomatis dinaikkan (mis. `1.1.0` → `1.1.1` → `1.1.2`). Jika sudah dinaikkan manual di `dev` (mis. `1.2.0` atau `2.0.0`), versi manual tersebut dipakai apa adanya.
+   - **Auto-pilih Tier**:
+     - Perubahan kode aplikasi (`app.py`, `core/`, `web/`, `prompts/`, `templates/`, `data/`, `LICENSE`) → **Tier 1** (`~250 KB`, selesai ~30 detik di `ubuntu-latest`), link installer sebelumnya otomatis dipertahankan & ditandatangani ulang untuk manifest versi baru.
+     - Perubahan runtime (`runtime_config.py`, `launcher.py`, `_runtime_deps.py`, `packaging/requirements.txt`, `packaging/build.py`, `packaging/windows.iss`, `packaging/licenses/`) → **Tier 2** (rebuild installer Windows + macOS Intel + macOS Apple Silicon di `macos-26`).
+     - Hanya perubahan docs/test/CI (`README.md`, `RELEASE_GUIDE.md`, `tests/`, `.github/`, dll.) atau ada marker `[skip ci]` / `[skip release]` di pesan commit → **skip rilis** (hanya menjalankan unit test).
+   - Commit bump versi dengan pesan `chore(release): bump version to vX.Y.Z [skip ci]`, membuat tag `vX.Y.Z`, melakukan fast-forward sync ke branch `dev` (jika tidak ada commit baru yang mendahului di `dev`), dan menerbitkan GitHub Release `vX.Y.Z` sebagai **Latest**.
+
+### Cara Alternatif — Jalankan Manual lewat GitHub Web (`workflow_dispatch`)
+1. Buka tab **Actions** → pilih workflow **Build installers** → klik **Run workflow** di branch `main`.
+2. Isi input:
+   - `version`: biarkan `auto` (atau isi manual `MAJOR.MINOR.PATCH` yang cocok dengan `core/version.py`).
    - `platform`: `all`
-   - `app_only`:
-     - Centang **`true`** jika hanya mengubah Python/UI/prompt/template/ICD-10 (**rilis kilat ~2 menit**, otomatis mempertahankan link installer sebelumnya di `update-manifest.json`).
-     - Biarkan **`false`** jika juga ingin memperbarui file `.dmg` & `.exe` terbaru di halaman Releases.
-   - `publish_release`: centang **`true`**
-   - `release_notes`: *(opsional)* tulis ringkasan perubahan (pisahkan dengan `;`). Jika dikosongkan, workflow otomatis mengambil judul commit terbaru.
-4. Klik **Run workflow** dan tunggu selesai.
+   - `app_only`: default `true` untuk rilis kilat Tier 1; ubah ke `false` jika ingin rebuild `.dmg` & `.exe`.
+   - `publish_release`: centang **`true`**.
+   - `release_notes`: *(opsional)* tulis ringkasan perubahan (pisahkan dengan `;`).
+3. Klik **Run workflow** dan tunggu selesai.
 
-### Cara B — Lewat Terminal (Rilis Lengkap dengan 1 Tag Push)
+### Cara Alternatif — Lewat Terminal (Rilis Tag Penuh Tier 2)
 ```bash
 cd "pidi-ukp-autofill"
 git checkout main
 git pull origin main
-# Naikkan APP_VERSION di core/version.py, misalnya "1.1.0" -> "1.1.1"
+# Naikkan APP_VERSION di core/version.py, misalnya "1.1.0" -> "1.2.0"
 git add core/version.py
-git commit -m "Bump version to 1.1.1"
+git commit -m "Bump version to 1.2.0"
 git push origin main
-git tag v1.1.1
-git push origin v1.1.1
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 ### Apa yang Terjadi di Komputer User?

@@ -2,14 +2,19 @@ name: Build installers
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       version:
-        description: "Versi paket (MAJOR.MINOR.PATCH)"
+        description: "Versi paket (MAJOR.MINOR.PATCH atau 'auto')"
         required: true
-        default: "1.1.0"
+        default: "auto"
         type: string
       platform:
         description: "Platform installer"
@@ -18,7 +23,7 @@ on:
         options: [all, windows, macos]
       app_only:
         description: "Rilis cepat Tier 1 saja (~300 KB, tanpa rebuild installer)"
-        default: false
+        default: true
         type: boolean
       publish_release:
         description: "Terbitkan ke GitHub Releases"
@@ -33,17 +38,26 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
   app-payload:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip ci]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       version: ${{ steps.meta.outputs.version }}
       should_publish: ${{ steps.meta.outputs.should_publish }}
       build_installers: ${{ steps.meta.outputs.build_installers }}
+      needs_version_commit: ${{ steps.meta.outputs.needs_version_commit }}
+      base_tag: ${{ steps.meta.outputs.base_tag }}
+      release_tier: ${{ steps.meta.outputs.release_tier }}
+      skip_reason: ${{ steps.meta.outputs.skip_reason }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -53,28 +67,33 @@ jobs:
           python-version: "3.14"
       - name: Resolve version and release mode
         id: meta
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          HEAD_COMMIT_MSG: ${{ github.event.head_commit.message }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_APP_ONLY: ${{ inputs.app_only }}
+          INPUT_PUBLISH: ${{ inputs.publish_release }}
         shell: bash
         run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            VER="${GITHUB_REF_NAME#v}"
-            PUBLISH="true"
-            BUILD_INST="true"
-          else
-            VER="${{ inputs.version }}"
-            PUBLISH="${{ inputs.publish_release }}"
-            if [[ "${{ inputs.app_only }}" == "true" ]]; then
-              BUILD_INST="false"
-            else
-              BUILD_INST="true"
-            fi
-          fi
-          echo "version=${VER}" >> "$GITHUB_OUTPUT"
-          echo "should_publish=${PUBLISH}" >> "$GITHUB_OUTPUT"
-          echo "build_installers=${BUILD_INST}" >> "$GITHUB_OUTPUT"
+          python packaging/resolve_release.py resolve \
+            --event "$GITHUB_EVENT_NAME" \
+            --ref-type "$GITHUB_REF_TYPE" \
+            --ref-name "$GITHUB_REF_NAME" \
+            --head-commit-msg "$HEAD_COMMIT_MSG" \
+            --input-version "$INPUT_VERSION" \
+            --input-app-only "$INPUT_APP_ONLY" \
+            --input-publish "$INPUT_PUBLISH" \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Apply auto-bumped version (workspace only)
+        if: steps.meta.outputs.needs_version_commit == 'true'
+        run: python packaging/resolve_release.py set-version "${{ steps.meta.outputs.version }}"
       - run: python -m pip install openpyxl filelock certifi playwright
-      - name: Run unit tests (updater + core non-browser)
-        run: python -m unittest tests/test_updater.py tests/test_core.py tests/test_icd.py tests/test_ukp_history.py
+      - name: Run unit tests (updater + core non-browser + release automation)
+        run: python -m unittest tests/test_updater.py tests/test_core.py tests/test_icd.py tests/test_ukp_history.py tests/test_release_automation.py
       - name: Build and sign app payload
+        if: steps.meta.outputs.should_publish == 'true' || github.event_name == 'workflow_dispatch'
         env:
           UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
           SHOULD_PUBLISH: ${{ steps.meta.outputs.should_publish }}
@@ -91,6 +110,7 @@ jobs:
           fi
           python packaging/package_app_payload.py build-payload --version "$PACKAGE_VERSION" --output dist/payload $EXTRA
       - uses: actions/upload-artifact@v4
+        if: steps.meta.outputs.should_publish == 'true' || github.event_name == 'workflow_dispatch'
         with:
           name: app-payload
           path: dist/payload/*
@@ -103,7 +123,7 @@ jobs:
       fail-fast: false
       matrix:
         target: ${{ fromJSON(inputs.platform == 'windows' && '["Windows-x64"]' || inputs.platform == 'macos' && '["macOS-arm64","macOS-x86_64"]' || '["Windows-x64","macOS-arm64","macOS-x86_64"]') }}
-    runs-on: ${{ fromJSON('{"Windows-x64":"windows-2025","macOS-arm64":"macos-15","macOS-x86_64":"macos-15-intel"}')[matrix.target] }}
+    runs-on: ${{ fromJSON('{"Windows-x64":"windows-2025","macOS-arm64":"macos-26","macOS-x86_64":"macos-15-intel"}')[matrix.target] }}
     timeout-minutes: 30
     env:
       PACKAGE_VERSION: ${{ needs.app-payload.outputs.version }}
@@ -112,6 +132,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
+      - name: Apply auto-bumped version for installer build
+        if: needs.app-payload.outputs.needs_version_commit == 'true'
+        run: python packaging/resolve_release.py set-version "$PACKAGE_VERSION"
       - run: python -m pip install -r packaging/requirements.txt
       - name: Build and verify DMG
         if: runner.os == 'macOS'
@@ -168,6 +191,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PACKAGE_VERSION: ${{ needs.app-payload.outputs.version }}
+      NEEDS_VERSION_COMMIT: ${{ needs.app-payload.outputs.needs_version_commit }}
+      BASE_TAG: ${{ needs.app-payload.outputs.base_tag }}
       UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
       RELEASE_NOTES_INPUT: ${{ inputs.release_notes }}
     steps:
@@ -184,20 +209,59 @@ jobs:
       - name: Generate release notes
         shell: bash
         run: |
-          if [[ -n "$RELEASE_NOTES_INPUT" ]]; then
-            printf '%s\n' "$RELEASE_NOTES_INPUT" | tr ';' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' | head -n 8 > release-notes.txt
-          else
-            PREV_TAG=$(git tag --list 'v*.*.*' --sort=-v:refname | grep -vx "v${PACKAGE_VERSION}" | head -n 1 || true)
-            if [[ -n "$PREV_TAG" ]]; then
-              git log "${PREV_TAG}..HEAD" --pretty=format:'%s' --no-merges | head -n 5 > release-notes.txt || true
-            else
-              git log -n 5 --pretty=format:'%s' --no-merges > release-notes.txt || true
-            fi
-            if [[ ! -s release-notes.txt ]]; then
-              echo "Pembaruan dan perbaikan stabilitas." > release-notes.txt
+          python packaging/resolve_release.py release-notes \
+            --base-tag "$BASE_TAG" \
+            --notes-input "$RELEASE_NOTES_INPUT" \
+            --output release-notes.txt
+          cat release-notes.txt
+      - name: Commit version bump, tag release, and sync dev
+        id: git_release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          RELEASE_SHA="${GITHUB_SHA}"
+          TAG="v${PACKAGE_VERSION}"
+
+          if [[ "${NEEDS_VERSION_COMMIT}" == "true" && "${GITHUB_REF_TYPE}" == "branch" ]]; then
+            python packaging/resolve_release.py set-version "${PACKAGE_VERSION}"
+            git add core/version.py
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(release): bump version to ${TAG} [skip ci]"
+              RELEASE_SHA=$(git rev-parse HEAD)
+              if ! git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
+                echo "::warning::Branch ${GITHUB_REF_NAME} bergerak saat build berlangsung; mencoba rebase commit versi."
+                git fetch origin "${GITHUB_REF_NAME}"
+                if git rebase "origin/${GITHUB_REF_NAME}"; then
+                  git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}" || true
+                else
+                  git rebase --abort || true
+                fi
+              fi
             fi
           fi
-          cat release-notes.txt
+
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+            if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+              git tag -a "${TAG}" "${RELEASE_SHA}" -m "PIDI UKP Autofill ${TAG}"
+              git push origin "refs/tags/${TAG}"
+            fi
+          fi
+
+          if [[ "${GITHUB_REF_NAME}" == "main" ]]; then
+            git fetch origin dev:refs/remotes/origin/dev 2>/dev/null || true
+            if git show-ref --verify --quiet refs/remotes/origin/dev; then
+              if git merge-base --is-ancestor refs/remotes/origin/dev "${RELEASE_SHA}"; then
+                git push origin "${RELEASE_SHA}:refs/heads/dev" || echo "::notice::Sinkronisasi fast-forward dev dilewati."
+              else
+                echo "::notice::Branch dev sudah punya commit baru; sinkronisasi fast-forward dilewati."
+              fi
+            fi
+          fi
+
+          echo "release_sha=${RELEASE_SHA}" >> "$GITHUB_OUTPUT"
       - name: Build and verify update manifest
         shell: bash
         run: |
@@ -227,7 +291,7 @@ jobs:
             gh release edit "$TAG" --notes-file release-notes.txt --latest
           else
             gh release create "$TAG" dist/release/* \
-              --target "${GITHUB_SHA}" \
+              --target "${{ steps.git_release.outputs.release_sha }}" \
               --title "PIDI UKP Autofill ${TAG}" \
               --notes-file release-notes.txt \
               --latest
