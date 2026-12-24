@@ -71,9 +71,9 @@ jobs:
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           echo "should_publish=${PUBLISH}" >> "$GITHUB_OUTPUT"
           echo "build_installers=${BUILD_INST}" >> "$GITHUB_OUTPUT"
-      - run: python -m pip install openpyxl filelock certifi
+      - run: python -m pip install openpyxl filelock certifi playwright
       - name: Run unit tests (updater + core non-browser)
-        run: python -m unittest tests/test_updater.py tests/test_core.py tests/test_icd.py
+        run: python -m unittest tests/test_updater.py tests/test_core.py tests/test_icd.py tests/test_ukp_history.py
       - name: Build and sign app payload
         env:
           UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
