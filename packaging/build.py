@@ -1,0 +1,124 @@
+"""Build the self-contained installer for the current operating system."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import platform
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import sysconfig
+from importlib.metadata import distribution
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAC = sys.platform == "darwin"
+ARCH = platform.machine().lower()
+BUILD = ROOT / "build" / (f"packaging-{ARCH}" if MAC else "packaging")
+DIST = ROOT / "dist"
+APP_NAME = "PIDI UKP Autofill"
+
+
+def run(*args: str | Path, **kwargs) -> None:
+    subprocess.run(args, cwd=ROOT, check=True, **kwargs)
+
+
+def build_macos(bundle: Path, version: str, arch: str, output: Path) -> None:
+    resources = bundle / "Contents" / "Resources"
+    copy_browsers(BUILD / "playwright-browsers", resources / "playwright-browsers")
+    info_plist = bundle / "Contents" / "Info.plist"
+    info = plistlib.loads(info_plist.read_bytes())
+    info.update(CFBundleVersion=version, CFBundleShortVersionString=version)
+    info_plist.write_bytes(plistlib.dumps(info))
+    # Re-seal the app after adding browser resources. This is an ad-hoc signature.
+    run("codesign", "--force", "--sign", "-", bundle)
+    run("codesign", "--verify", "--strict", bundle)
+    run(bundle / "Contents" / "MacOS" / APP_NAME, "--check-bundle")
+
+    stage = BUILD / "dmg"
+    if stage.exists():
+        shutil.rmtree(stage)
+    stage.mkdir()
+    run("ditto", bundle, stage / bundle.name)
+    (stage / "Applications").symlink_to("/Applications")
+    image = output / f"PIDI-UKP-Autofill-{version}-macOS-{arch}.dmg"
+    run("hdiutil", "create", "-ov", "-volname", APP_NAME, "-srcfolder", stage, "-format", "UDZO", image)
+    run("hdiutil", "verify", image)
+    print(f"Installer: {image}")
+
+
+def copy_browsers(source: Path, destination: Path) -> None:
+    destination.mkdir()
+    for component in sorted(source.iterdir()):
+        if component.is_dir() and component.name.startswith(("chromium-", "chromium_headless_shell-", "ffmpeg-")):
+            shutil.copytree(component, destination / component.name, symlinks=True)
+
+
+def license_files() -> list[tuple[Path, str]]:
+    python_license = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
+    if not python_license.is_file():
+        python_license = Path(sys.base_prefix) / "LICENSE.txt"
+    licenses = [(python_license, "licenses/Python")]
+    for file in sorted((ROOT / "packaging" / "licenses").glob("*/LICENCE.*")):
+        licenses.append((file, f"licenses/{file.parent.name}"))
+    for name in ("playwright", "greenlet", "filelock", "pyinstaller"):
+        package = distribution(name)
+        for file in package.files or ():
+            if file.name.startswith(("LICENSE", "COPYING")) and ".dist-info" in file.parts[0]:
+                licenses.append((file.locate(), f"licenses/{name}"))
+    return licenses
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", default="1.0.0")
+    parser.add_argument("--iscc", default="ISCC.exe", help="Path to the Inno Setup compiler on Windows")
+    args = parser.parse_args()
+    if not re.fullmatch(r"\d+\.\d+\.\d+", args.version, flags=re.ASCII):
+        parser.error("--version must have the form MAJOR.MINOR.PATCH")
+
+    if not (MAC and ARCH in ("arm64", "x86_64") or sys.platform == "win32" and ARCH == "amd64"):
+        parser.error("Use native macOS arm64/x86_64 or Windows x64 Python.")
+
+    BUILD.mkdir(parents=True, exist_ok=True)
+    DIST.mkdir(exist_ok=True)
+    browsers = BUILD / "playwright-browsers"
+    python = ["/usr/bin/arch", f"-{ARCH}", sys.executable] if MAC else [sys.executable]
+    run(*python, "-m", "playwright", "install", "chromium",
+        env={**os.environ, "PLAYWRIGHT_BROWSERS_PATH": str(browsers)})
+
+    freeze = [
+        *python, "-m", "PyInstaller", "--noconfirm", "--windowed",
+        "--name", APP_NAME, "--specpath", BUILD, "--workpath", BUILD / "freeze",
+        "--distpath", BUILD / "dist",
+    ]
+    if MAC:
+        freeze.extend(["--target-arch", ARCH, "--osx-bundle-identifier", "io.github.keblinger.pidi-ukp-autofill"])
+    resources = [
+        ("web/index.html", "web"),
+        ("prompts/PROMPT_BUAT_REKAP_EXCEL.md", "prompts"),
+        ("templates/template_ukp.xlsx", "templates"),
+        ("templates/contoh_fiktif_ukp.xlsx", "templates"),
+        ("data/icd10_portal.csv", "data"),
+        ("LICENSE", "."),
+        *license_files(),
+    ]
+    for source, destination in resources:
+        freeze.extend(["--add-data", f"{ROOT / source}:{destination}"])
+    run(*freeze, ROOT / "app.py", env={**os.environ, "PYINSTALLER_CONFIG_DIR": str(BUILD / "cache")})
+
+    if MAC:
+        build_macos(BUILD / "dist" / f"{APP_NAME}.app", args.version, ARCH, DIST)
+    else:
+        app_dir = BUILD / "dist" / APP_NAME
+        copy_browsers(browsers, app_dir / "playwright-browsers")
+        # A GUI executable launched directly by subprocess can still be waited on.
+        run(app_dir / f"{APP_NAME}.exe", "--check-bundle")
+        run(args.iscc, f"/DAppVersion={args.version}", ROOT / "packaging" / "windows.iss")
+
+
+if __name__ == "__main__":
+    main()

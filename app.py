@@ -6,8 +6,10 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import os
 import shutil
 import socket
+import sys
 import threading
 import urllib.parse
 import webbrowser
@@ -25,10 +27,23 @@ ROOT_DIR = Path(__file__).resolve().parent
 WEB_DIR = ROOT_DIR / "web"
 PROMPTS_DIR = ROOT_DIR / "prompts"
 TEMPLATES_DIR = ROOT_DIR / "templates"
-WORK_DIR = ROOT_DIR / "work"
-UPLOADS_DIR = ROOT_DIR / "uploads"
-LOGS_DIR = ROOT_DIR / "logs"
-PROFILE_DIR = ROOT_DIR / "browser_profile"
+FROZEN = getattr(sys, "frozen", False)
+DATA_DIR = ROOT_DIR
+if FROZEN:
+    executable_dir = Path(sys.executable).resolve().parent
+    if sys.platform == "darwin":
+        DATA_DIR = Path.home() / "Library" / "Application Support" / "PIDI UKP Autofill"
+        browser_dir = executable_dir.parent / "Resources" / "playwright-browsers"
+    else:
+        local_app_data = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        DATA_DIR = local_app_data / "PIDI UKP Autofill"
+        browser_dir = executable_dir / "playwright-browsers"
+    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(browser_dir)
+
+WORK_DIR = DATA_DIR / "work"
+UPLOADS_DIR = DATA_DIR / "uploads"
+LOGS_DIR = DATA_DIR / "logs"
+PROFILE_DIR = DATA_DIR / "browser_profile"
 
 ACTIVE_ENTRIES_PATH = WORK_DIR / "active_entries.json"
 STATUS_CSV_PATH = WORK_DIR / "logbook_status.csv"
@@ -522,15 +537,110 @@ class AppHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Endpoint tidak ditemukan."})
 
 
+def _run_desktop(port: int) -> int:
+    import tkinter as tk
+    from tkinter import messagebox, ttk
+
+    from filelock import FileLock, Timeout
+
+    window = tk.Tk()
+    window.withdraw()
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        with FileLock(DATA_DIR / "instance.lock", timeout=0):
+            with ThreadingHTTPServer(("127.0.0.1", _find_free_port(port)), AppHandler) as server:
+                url = f"http://127.0.0.1:{server.server_port}"
+
+                def close_window() -> None:
+                    with LOCK:
+                        busy = _portal_busy() or ACTION_LOCK.locked()
+                    if busy:
+                        messagebox.showinfo("Proses masih berjalan", "Tunggu proses portal selesai sebelum keluar.")
+                        return
+                    window.quit()
+
+                window.title("PIDI UKP Autofill")
+                window.protocol("WM_DELETE_WINDOW", close_window)
+                if sys.platform == "darwin":
+                    window.createcommand("::tk::mac::Quit", close_window)
+                frame = ttk.Frame(window, padding=24)
+                frame.pack()
+                ttk.Label(frame, text="PIDI UKP Autofill berjalan di browser.").pack(pady=(0, 12))
+                ttk.Button(frame, text="Buka di Browser", command=lambda: webbrowser.open(url)).pack(fill="x")
+                ttk.Button(frame, text="Keluar", command=close_window).pack(fill="x", pady=(8, 0))
+                server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+                server_thread.start()
+                try:
+                    window.deiconify()
+                    window.after(100, webbrowser.open, url)
+                    window.mainloop()
+                finally:
+                    server.shutdown()
+                    server_thread.join()
+    except Timeout:
+        messagebox.showinfo("PIDI UKP Autofill", "Aplikasi sudah berjalan. Gunakan jendela yang sudah terbuka.")
+    except OSError as exc:
+        messagebox.showerror("PIDI UKP Autofill", f"Aplikasi gagal dijalankan.\n\n{exc}")
+        return 1
+    finally:
+        window.destroy()
+    return 0
+
+
+def _check_bundle() -> None:
+    from tempfile import TemporaryDirectory
+    from tkinter import Tcl
+    from urllib.request import urlopen
+
+    from playwright.sync_api import sync_playwright
+
+    Tcl()
+    with ThreadingHTTPServer(("127.0.0.1", 0), AppHandler) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            base_url = f"http://127.0.0.1:{server.server_port}"
+            for route in ("/", "/api/prompt", "/api/download/contoh", "/api/download/template", "/api/download/icd"):
+                with urlopen(base_url + route, timeout=10) as response:
+                    if not response.read():
+                        raise RuntimeError(f"Resource kosong: {route}")
+            with sync_playwright() as playwright:
+                if not Path(playwright.chromium.executable_path).is_file():
+                    raise RuntimeError("Chromium untuk login tidak ditemukan.")
+                with TemporaryDirectory() as profile:
+                    context = playwright.chromium.launch_persistent_context(
+                        profile, headless=True, java_script_enabled=False,
+                    )
+                    try:
+                        page = context.pages[0]
+                        page.goto(base_url)
+                        if "PIDI UKP Autofill" not in page.title():
+                            raise RuntimeError("Judul halaman aplikasi tidak ditemukan.")
+                    finally:
+                        context.close()
+        finally:
+            server.shutdown()
+            thread.join()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="PIDI UKP Autofill Local Web UI")
     parser.add_argument("--port", type=int, default=8765, help="Port localhost (default: 8765)")
     parser.add_argument("--no-browser", action="store_true", help="Jangan otomatis membuka browser")
+    if FROZEN:
+        parser.add_argument("--check-bundle", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
+
+    if FROZEN:
+        if args.check_bundle:
+            _check_bundle()
+            return 0
+        if not args.no_browser:
+            return _run_desktop(args.port)
 
     port = _find_free_port(args.port)
     server = ThreadingHTTPServer(("127.0.0.1", port), AppHandler)
-    url = f"http://127.0.0.1:{port}"
+    url = f"http://127.0.0.1:{server.server_port}"
     print("=" * 60)
     print(f"PIDI UKP Autofill berjalan di: {url}")
     print("Tekan Ctrl+C untuk menghentikan server.")

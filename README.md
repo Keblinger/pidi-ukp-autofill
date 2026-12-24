@@ -7,7 +7,7 @@ Asisten pengisian otomatis **Logbook UKP Rumah Sakit** pada portal Kemenkes (`in
 ---
 
 ## Fitur Utama
-- **No Terminal**: Cukup klik-ganda `JALANKAN_WINDOWS.bat` (Windows) atau `JALANKAN_MAC.command` (macOS) → otomatis membuka Web UI lokal di browser.
+- **Buka dari desktop**: Paket macOS dan Windows menyertakan Python dan Chromium. Aplikasi otomatis membuka antarmuka lokal di browser.
 - **Solusi Format Rekap Berbeda-beda**: Dilengkapi **Master Prompt Chatbot/LLM** (1-klik salin) untuk mengubah rekap SIMRS apa pun melalui **ChatGPT, Gemini, atau Claude** menjadi Excel/CSV standar H&P.
 - **Verifikasi ICD-10 tanpa login** memakai 18.424 entri bawaan dari portal. Aplikasi menormalkan ejaan US→UK (mis. `Hemangioma` → `Haemangioma`) dan memberi saran jika istilah belum cocok.
 - **Ganti akun** melalui tombol **Logout / Ganti Akun** di Langkah 3.
@@ -32,22 +32,22 @@ flowchart TD
 
 ## Cara Pasang (Windows & macOS)
 
-### Langkah 1 — Install Python (Cukup Sekali)
-Unduh **Python 3.10–3.13** dari situs resmi: https://www.python.org/downloads/
-- **Windows (PENTING):** Saat jendela instalasi terbuka, **CENTANG kotak `Add python.exe to PATH`** di bagian bawah sebelum menekan *Install Now*.
-- **macOS:** Unduh installer macOS lalu klik *Continue* hingga selesai.
+### macOS
 
-### Langkah 2 — Download Aplikasi Ini
-1. Di halaman GitHub ini, klik tombol hijau **`<> Code`** → **`Download ZIP`**.
-2. Ekstrak (*Extract All*) folder tersebut ke tempat yang mudah ditemukan (mis. `Documents` atau `Desktop`).
+1. Unduh DMG yang sesuai dari [GitHub Releases](https://github.com/Keblinger/pidi-ukp-autofill/releases). Pilih **macOS-arm64** untuk Mac dengan chip Apple (M1 dan seterusnya) atau **macOS-x86_64** untuk Intel. Buka menu Apple → **About This Mac** untuk melihat chip atau prosesor Anda.
+2. Buka DMG, seret **PIDI UKP Autofill** ke **Applications**, lalu buka aplikasi dari folder **Applications**.
+3. Jika macOS memblokir pembukaan pertama, tutup pesannya lalu buka **System Settings → Privacy & Security**. Gulir ke bagian **Security**, klik **Open Anyway** untuk PIDI UKP Autofill, lalu konfirmasi. Tombol ini muncul setelah Anda mencoba membuka aplikasi. Lakukan langkah ini hanya untuk paket yang Anda unduh dari rilis resmi proyek. [Panduan Apple](https://support.apple.com/en-us/102445)
+4. Antarmuka akan tampil di browser. Gunakan tombol **Buka di Browser** di jendela aplikasi untuk membukanya kembali. Klik **Keluar** setelah selesai.
 
-### Langkah 3 — Jalankan 1-Klik
-- **Windows:** Klik-ganda file **`JALANKAN_WINDOWS.bat`**.
-- **macOS:** Klik-ganda file **`JALANKAN_MAC.command`**.
+### Windows x64
 
-Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibutuhkan (±2–5 menit, butuh internet). Setelah selesai, browser akan otomatis membuka `http://127.0.0.1:8765`.
+Jika tersedia di [GitHub Releases](https://github.com/Keblinger/pidi-ukp-autofill/releases), unduh file **Windows-x64-Setup.exe**, buka, lalu ikuti petunjuk instalasi. Setelah itu, buka **PIDI UKP Autofill** dari menu Start. Instalasi berlaku untuk akun Windows yang menjalankannya.
 
-> **Catatan:** Jangan tutup jendela hitam (Terminal MacOS/CMD di Windows) selama aplikasi sedang dipakai.
+Kedua paket menyertakan Python, library aplikasi, dan Chromium. Internet diperlukan untuk mengunduh installer dan mengakses portal Kemenkes.
+
+### Jika installer untuk komputer Anda belum tersedia
+
+Pasang [Python 3.10–3.13](https://www.python.org/downloads/). Di Windows, centang **Add python.exe to PATH** saat memasang Python. Di GitHub, pilih **Code → Download ZIP**, ekstrak, lalu buka `JALANKAN_MAC.command` atau `JALANKAN_WINDOWS.bat`. Pemakaian pertama melalui skrip ini mengunduh library dan Chromium. Biarkan jendela Terminal atau CMD terbuka selama aplikasi dipakai.
 
 ---
 
@@ -79,7 +79,8 @@ Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibut
 ---
 
 ## Privasi & Keamanan Data Pasien
-- Seluruh file upload, cache, sesi browser, dan screenshot hanya tersimpan di komputer Anda (`work/`, `uploads/`, `browser_profile/`, `logs/`).
+- File unggahan, progres, sesi browser, dan screenshot tersimpan di komputer Anda dalam folder `work/`, `uploads/`, `browser_profile/`, dan `logs/`. Untuk paket macOS, buka `~/Library/Application Support/PIDI UKP Autofill`. Untuk installer Windows, buka `%LOCALAPPDATA%\PIDI UKP Autofill`. Bila aplikasi dijalankan dari skrip, folder tersebut berada di dalam folder proyek.
+- Untuk membawa data dari instalasi berbasis skrip, tutup aplikasi lama dan baru. Jika folder data instalasi baru masih kosong, buat folder tersebut lalu salin `work/`, `uploads/`, dan `logs/` dari folder proyek lama. Buka aplikasi baru dan login ulang di portal.
 - `.gitignore` repository ini secara otomatis memblokir file `.xlsx`, `.csv`, dan `browser_profile/` kecuali template, contoh fiktif, dan kamus bawaan `data/icd10_portal.csv` yang hanya memuat kode dan nama diagnosis.
 - Selalu anonimkan nama lengkap pasien sebelum mengunggah rekap ke chatbot publik (UU PDP & kerahasiaan rekam medis).
 
@@ -88,14 +89,29 @@ Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibut
 ## FAQ & Troubleshooting
 - **Windows muncul peringatan biru "Windows protected your PC" (SmartScreen)?**
   Klik **More info** → **Run anyway**.
-- **macOS muncul peringatan "cannot be opened because it is from an unidentified developer"?**
-  **Klik kanan** (atau Control+Klik) pada `JALANKAN_MAC.command` → pilih **Open** → **Open**.
+- **macOS memblokir pembukaan pertama atau tombol Open Anyway belum muncul?**
+  Coba buka **PIDI UKP Autofill** dari **Applications** (atau buka `JALANKAN_MAC.command` jika memakai ZIP sumber), tutup pesan macOS, lalu buka **System Settings → Privacy & Security → Security**. Klik **Open Anyway** untuk paket yang Anda unduh dari rilis resmi proyek. [Panduan Apple](https://support.apple.com/en-us/102445)
 - **Muncul error "Python belum terpasang"?**
   Pastikan Anda menginstall Python 3.10–3.13 dan di Windows sudah mencentang **`Add python.exe to PATH`**, lalu restart komputer jika perlu.
 - **Bagaimana jika internet putus di tengah pengisian?**
   Periksa portal sebelum mengulang jika koneksi terputus saat menyimpan. Aplikasi mencocokkan **nomor RM dan tanggal pelayanan** dengan riwayat lokal di `work/logbook_status.csv`, termasuk setelah berganti file atau mengurutkan ulang baris. Mode final melewati `SUCCESS`. Mode draf juga melewati `DRAFT_SAVED`. Untuk pencocokan, nol di depan nomor RM numerik diabaikan. Nilai di formulir tidak diubah. Jika ada dua kunjungan berbeda dengan RM dan tanggal yang sama, periksa secara manual karena aplikasi menganggapnya satu kunjungan. Unduhan status CSV hanya memuat rekap aktif.
 - **Sesi login kedaluwarsa?**
   Klik kembali **Buka Browser & Login Kemenkes** di Langkah 3.
+
+---
+
+## Build installer dan rencana pembaruan
+
+Jalankan workflow **Build installers** dari tab GitHub Actions untuk membuat artefak macOS Apple Silicon, macOS Intel, dan Windows x64. Workflow menyimpan artefak untuk diperiksa sebelum dipasang di GitHub Releases.
+
+Untuk build lokal, gunakan Python 3.14 dengan Tk pada OS dan arsitektur target. Di Windows, pasang Inno Setup 6 dan berikan lokasi `ISCC.exe` lewat `--iscc` jika belum ada di PATH.
+
+```sh
+python -m pip install -r packaging/requirements.txt
+python packaging/build.py --version 1.0.0
+```
+
+Hasil build masuk ke `dist/`. Rilis awal dipasang secara manual. Untuk pembaruan otomatis, gunakan GitHub Releases sebagai sumber versi, mulai dengan pemberitahuan versi baru, lalu tambahkan instalasi setelah tanda tangan paket dapat diverifikasi. Proses pembaruan perlu menunggu pekerjaan portal selesai dan mempertahankan data lokal.
 
 ---
 
