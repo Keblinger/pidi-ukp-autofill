@@ -302,7 +302,7 @@
         <a class="btn hidden" id="downloadCatalog" href="/api/download/icd">Unduh daftar ICD-10 (.csv)</a>
         <span id="catalogInfo" role="status" class="desc"></span>
       </div>
-      <p class="desc">Login di Langkah 3 sebelum memperbarui daftar. Lampirkan CSV berisi kode dan nama diagnosis bersama prompt agar rekap memakai ejaan portal.</p>
+      <p class="desc">Daftar ICD-10 sudah tersedia untuk pencarian dan verifikasi tanpa login. Untuk chatbot, lampirkan <strong id="catalogPath">data/icd10_portal.csv</strong> dari folder aplikasi. Login di Langkah 3 untuk memperbarui daftar dari portal.</p>
       <div id="catalogSearch" class="hidden">
         <input type="text" id="catalogQuery" aria-label="Cari ICD-10" placeholder="Cari kode atau nama ICD-10 di daftar lokal" />
         <div id="catalogHits" aria-live="polite"></div>
@@ -373,17 +373,19 @@
     <section class="card">
       <div class="step-header">
         <span class="step-num">3</span>
-        <h2>Login Portal Kemenkes (Cukup Sekali)</h2>
+        <h2>Akun Portal Kemenkes</h2>
       </div>
       <p class="desc">
         Klik tombol di bawah untuk membuka browser resmi ke portal Kemenkes. Login seperti biasa (termasuk CAPTCHA / OTP).
-        Setelah dashboard peserta muncul, jendela akan otomatis menutup dan sesi tersimpan aman di komputer Anda.
+        Setelah dashboard peserta muncul, jendela akan otomatis menutup dan sesi tersimpan di komputer Anda.
+        Untuk berganti akun, logout sebelum mengunggah rekap baru.
       </p>
       <div class="btn-row">
         <button class="primary" id="btnLogin">🔐 Buka Browser &amp; Login Kemenkes</button>
         <button id="btnCheckSession">🔄 Cek Ulang Status Login</button>
+        <button id="btnLogout" class="hidden">Logout / Ganti Akun</button>
       </div>
-      <div id="sessionMsg" class="alert alert-warn hidden"></div>
+      <div id="sessionMsg" role="status" class="alert alert-warn hidden"></div>
     </section>
 
     <!-- STEP 4 -->
@@ -570,9 +572,11 @@
     async function loadCatalog() {
       const data = await api("/api/icd-catalog");
       catalog = data.items;
+      document.getElementById("catalogPath").textContent = (data.bundled ? "data/" : "work/") + "icd10_portal.csv";
+      const source = data.bundled ? "Daftar bawaan" : "Diperbarui " + new Date(data.updated * 1000).toLocaleString("id-ID");
       catalogInfo.textContent = catalog.length
-        ? catalog.length.toLocaleString("id-ID") + " entri • " + new Date(data.updated * 1000).toLocaleString("id-ID")
-        : "Belum ada daftar lokal.";
+        ? catalog.length.toLocaleString("id-ID") + " entri • " + source
+        : "Daftar tidak ditemukan. Login lalu perbarui daftar.";
       document.getElementById("downloadCatalog").classList.toggle("hidden", !catalog.length);
       document.getElementById("catalogSearch").classList.toggle("hidden", !catalog.length);
       query.dispatchEvent(new Event("input"));
@@ -580,6 +584,7 @@
 
     syncCatalog.addEventListener("click", async () => {
       syncCatalog.disabled = true;
+      updateSessionButtons();
       catalogInfo.textContent = "Mengambil daftar dari portal. Proses bisa memakan waktu beberapa menit…";
       try {
         await api("/api/icd-catalog/sync", {method: "POST"});
@@ -590,6 +595,7 @@
         catalogInfo.textContent = e.message;
       } finally {
         syncCatalog.disabled = false;
+        updateSessionButtons();
       }
     });
 
@@ -666,41 +672,82 @@
       }
     });
 
+    const login = document.getElementById("btnLogin");
+    const checkSession = document.getElementById("btnCheckSession");
+    const logout = document.getElementById("btnLogout");
+    const badge = document.getElementById("sessionBadge");
+    const sessionMsg = document.getElementById("sessionMsg");
+    let sessionBusy = false;
+    let runBusy = false;
+
+    function updateSessionButtons() {
+      login.disabled = checkSession.disabled = logout.disabled = sessionBusy || runBusy || syncCatalog.disabled;
+    }
+
     async function refreshSession(force = false) {
-      const badge = document.getElementById("sessionBadge");
-      const msg = document.getElementById("sessionMsg");
+      sessionBusy = true;
+      updateSessionButtons();
       if (force) badge.textContent = "Memeriksa...";
       try {
         const d = await api(`/api/session${force ? "?refresh=1" : ""}`);
-        if (d.logging_in) {
+        sessionBusy = d.logging_in || d.checking;
+        logout.classList.toggle("hidden", !d.logged_in && !d.has_profile);
+        sessionMsg.classList.add("hidden");
+        if (sessionBusy) {
           badge.className = "badge warn";
-          badge.textContent = "Menunggu Login di Browser...";
-          msg.textContent = "Silakan selesaikan login (termasuk CAPTCHA/OTP) di jendela browser yang terbuka.";
-          msg.className = "alert alert-warn";
-          setTimeout(() => refreshSession(false), 2000);
-          return;
-        }
-        if (d.logged_in) {
+          badge.textContent = d.logging_in ? "Menunggu login di browser..." : "Memeriksa...";
+          sessionMsg.textContent = d.logging_in ? "Selesaikan login di jendela browser yang terbuka." : "Memeriksa sesi portal...";
+          sessionMsg.className = "alert alert-warn";
+          setTimeout(() => refreshSession(), 2000);
+        } else if (d.logged_in) {
           badge.className = "badge ok";
           badge.textContent = d.fullname ? `Terhubung: ${d.fullname}` : "Terhubung ke Kemenkes";
-          msg.classList.add("hidden");
+          sessionMsg.textContent = badge.textContent;
+          sessionMsg.className = "alert alert-ok";
         } else {
           badge.className = "badge warn";
-          badge.textContent = "Belum Login";
+          badge.textContent = d.has_profile && !force && !d.error ? "Sesi belum diperiksa" : "Belum Login";
           if (d.error) {
-            msg.textContent = d.error;
-            msg.className = "alert alert-warn";
+            sessionMsg.textContent = d.error;
+            sessionMsg.className = "alert alert-warn";
           }
         }
-      } catch {}
+      } catch (e) {
+        sessionBusy = false;
+        badge.className = "badge warn";
+        badge.textContent = "Status login belum diketahui";
+        sessionMsg.textContent = e.message;
+        sessionMsg.className = "alert alert-err";
+      } finally {
+        updateSessionButtons();
+      }
     }
 
-    document.getElementById("btnCheckSession").addEventListener("click", () => refreshSession(true));
-    document.getElementById("btnLogin").addEventListener("click", async () => {
+    checkSession.addEventListener("click", () => refreshSession(true));
+    login.addEventListener("click", async () => {
       try {
         await api("/api/login", { method: "POST" });
-        refreshSession(false);
+        await refreshSession();
       } catch (e) { alert(e.message); }
+    });
+
+    // Clear the old workbook, gallery and form selections in every open tab.
+    const accountChannel = "BroadcastChannel" in window ? new BroadcastChannel("ukp-account") : null;
+    accountChannel?.addEventListener("message", () => location.reload());
+    logout.addEventListener("click", async () => {
+      if (!confirm("Logout dari aplikasi ini? Sesi browser aplikasi akan dihapus. Rekap aktif dan status lokal akan diarsipkan. Setelah itu, login dengan akun lain dan unggah rekap baru.")) return;
+      sessionBusy = true;
+      updateSessionButtons();
+      try {
+        await api("/api/logout", { method: "POST" });
+        accountChannel?.postMessage("logout");
+        location.reload();
+      } catch (e) {
+        sessionBusy = false;
+        updateSessionButtons();
+        sessionMsg.textContent = e.message;
+        sessionMsg.className = "alert alert-err";
+      }
     });
 
     document.querySelectorAll(".mode-card").forEach(card => {
@@ -713,6 +760,9 @@
 
     async function pollRunStatus() {
       const d = await api("/api/run/status");
+      runBusy = d.running;
+      updateSessionButtons();
+      if (d.running && !pollTimer) pollTimer = setInterval(pollRunStatus, 1200);
       const pct = d.total ? Math.round((d.current / d.total) * 100) : 0;
       document.getElementById("progressFill").style.width = `${pct}%`;
       const lastMessage = (d.logs || []).at(-1);
@@ -766,9 +816,9 @@
     (async () => {
       await loadPrompt();
       loadCatalog().catch(e => { catalogInfo.textContent = e.message; });
-      renderEntries(await api("/api/entries"));
-      refreshSession(false);
+      refreshSession();
       pollRunStatus();
+      renderEntries(await api("/api/entries"));
     })();
   </script>
 </body>

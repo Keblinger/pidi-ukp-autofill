@@ -9,7 +9,8 @@ Asisten pengisian otomatis **Logbook UKP Rumah Sakit** pada portal Kemenkes (`in
 ## Fitur Utama
 - **No Terminal**: Cukup klik-ganda `JALANKAN_WINDOWS.bat` (Windows) atau `JALANKAN_MAC.command` (macOS) → otomatis membuka Web UI lokal di browser.
 - **Solusi Format Rekap Berbeda-beda**: Dilengkapi **Master Prompt Chatbot/LLM** (1-klik salin) untuk mengubah rekap SIMRS apa pun melalui **ChatGPT, Gemini, atau Claude** menjadi Excel/CSV standar H&P.
-- **Verifikasi ICD-10 Otomatis ke Portal**: Menormalkan ejaan medis US→UK (mis. `Hemangioma` → `Haemangioma`), membersihkan kode ICD yang menempel, dan memberi saran langsung dari database Kemenkes bila ada istilah belum cocok.
+- **Verifikasi ICD-10 tanpa login** memakai 18.424 entri bawaan dari portal. Aplikasi menormalkan ejaan US→UK (mis. `Hemangioma` → `Haemangioma`) dan memberi saran jika istilah belum cocok.
+- **Ganti akun** melalui tombol **Logout / Ganti Akun** di Langkah 3.
 - **Aman & Anti-Duplikat**:
   - Mendukung mode **Uji Coba (Dry-Run)** dengan screenshot bukti tanpa klik Simpan.
   - Mendukung mode **Simpan Sebagai Draf** agar Anda bisa me-review ulang di portal Kemenkes.
@@ -52,8 +53,8 @@ Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibut
 
 ## Panduan Penggunaan
 1. **Buat Excel Standar Pakai Chatbot AI**:
-   - Untuk mengambil daftar ICD-10 pertama kali, login di Langkah 3 lalu klik **Perbarui daftar ICD-10** di Langkah 1. Tunggu hingga jumlah entri dan waktu pembaruan muncul. Aplikasi menyimpan kode dan nama saja di `work/icd10_portal.csv`. Jika unduhan gagal, daftar sebelumnya tetap tersedia.
-   - Cari kode atau nama di Langkah 1. Klik **Unduh daftar ICD-10 (.csv)** lalu lampirkan kamus itu bersama **Master Prompt** agar ejaan diagnosis mengikuti portal.
+   - Daftar ICD-10 sudah disertakan di `data/icd10_portal.csv`. Cari kode atau nama di Langkah 1 tanpa login atau unduhan tambahan. Untuk chatbot, lampirkan file itu bersama **Master Prompt**.
+   - Jika daftar portal berubah, login di Langkah 3 dan klik **Perbarui daftar ICD-10**. Aplikasi mengutamakan hasil pembaruan di `work/icd10_portal.csv`. Tombol **Unduh daftar ICD-10 (.csv)** menyalin daftar yang sedang dipakai. Pembaruan yang gagal tidak menimpa daftar sebelumnya.
    - **REKOMENDASI: Hapus kolom Nama Lengkap Pasien** dari rekap SIMRS Anda demi privasi.
    - Unggah rekap anonim + tempel Master Prompt ke **ChatGPT / Gemini / Claude**.
    - Unduh file `.xlsx` hasilnya (atau salin blok kode CSV lalu simpan sebagai `.csv`).
@@ -61,11 +62,13 @@ Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibut
 2. **Upload & Validasi Excel**:
    - Tarik file `.xlsx`/`.csv` ke kotak upload di Langkah 2.
    - Periksa ringkasan (`Lolos Validasi`, `Peringatan`, `Error`, `Rujuk` vs `Tidak rujuk`).
-   - Jika daftar lokal tersedia, aplikasi memeriksa diagnosis utama dan banding saat upload dan sebelum pengisian. Baris dengan nama yang tidak ditemukan atau memiliki beberapa kode akan dilewati. Perbarui daftar bila portal berubah.
+   - Aplikasi memeriksa diagnosis utama dan banding saat upload dan sebelum pengisian. Baris dengan nama yang tidak ditemukan atau memiliki beberapa kode akan dilewati. Perbarui daftar bila portal berubah.
    - Klik **Verifikasi Diagnosis ICD-10** untuk melihat rincian per baris. Tanpa daftar lokal, verifikasi ini memakai API setelah login di Langkah 3. Hanya koreksi ejaan US→UK yang cocok persis yang diterapkan otomatis. Tinjau saran terhadap sumber sebelum menerapkan perubahan pada satu baris dan satu kolom. Perubahan berlaku pada rekap aktif lokal. Mengunggah ulang file akan menggantinya.
-3. **Login Portal Kemenkes (Cukup Sekali)**:
+3. **Akun Portal Kemenkes**:
    - Klik **Buka Browser & Login Kemenkes**, selesaikan login manual (termasuk CAPTCHA/OTP).
-   - Sesi akan tersimpan lokal di folder `browser_profile/` (tidak pernah dikirim ke mana pun).
+   - Sesi tersimpan di `browser_profile/`. Setelah membuka ulang aplikasi, klik **Cek Ulang Status Login** untuk memeriksa akun aktif.
+   - Untuk berganti akun, tunggu proses selesai, klik **Logout / Ganti Akun**, lalu konfirmasi. Aplikasi menghapus profil browser lokalnya. Sesi di browser lain tetap berlaku.
+   - Rekap aktif dan status pengisian dipindahkan ke `work/archive/` dalam folder bertanggal. Unggahan dan screenshot lama tetap di komputer. Setelah login kembali, unggah rekap yang sesuai dan cek riwayat portal. Aplikasi tidak memuat ulang status yang diarsipkan, termasuk jika Anda kembali ke akun sebelumnya.
 4. **Jalankan Pengisian**:
    - Klik **Cek riwayat portal** untuk memeriksa baris pilihan tanpa membuka formulir atau mengubah data. Log menampilkan baris siap, alasan baris dilewati, dan ringkasan. Mode draf dan final otomatis melakukan pemeriksaan baru setiap kali dijalankan. Uji coba tetap dapat mengisi ulang formulir tanpa menyimpan.
    - Aplikasi membaca seluruh daftar UKP RS akun aktif. Jika sesi kedaluwarsa atau daftar tidak lengkap, pengisian berhenti sebelum formulir dibuka. Login kembali bila perlu, lalu ulangi pemeriksaan. Kunjungan yang sudah ada di portal, termasuk draf, dilewati. Lanjutkan draf langsung di portal. Jika status sukses lokal tidak ditemukan di portal, periksa akun dan riwayat sebelum melanjutkan.
@@ -77,7 +80,7 @@ Pada **pemakaian pertama**, aplikasi akan otomatis mengunduh komponen yang dibut
 
 ## Privasi & Keamanan Data Pasien
 - Seluruh file upload, cache, sesi browser, dan screenshot hanya tersimpan di komputer Anda (`work/`, `uploads/`, `browser_profile/`, `logs/`).
-- `.gitignore` repository ini secara otomatis memblokir semua file `.xlsx`, `.csv`, dan `browser_profile/` agar tidak pernah sengaja ter-upload ke GitHub.
+- `.gitignore` repository ini secara otomatis memblokir file `.xlsx`, `.csv`, dan `browser_profile/` kecuali template, contoh fiktif, dan kamus bawaan `data/icd10_portal.csv` yang hanya memuat kode dan nama diagnosis.
 - Selalu anonimkan nama lengkap pasien sebelum mengunggah rekap ke chatbot publik (UU PDP & kerahasiaan rekam medis).
 
 ---

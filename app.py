@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import shutil
 import socket
 import threading
 import urllib.parse
@@ -32,23 +33,50 @@ PROFILE_DIR = ROOT_DIR / "browser_profile"
 ACTIVE_ENTRIES_PATH = WORK_DIR / "active_entries.json"
 STATUS_CSV_PATH = WORK_DIR / "logbook_status.csv"
 CATALOG_NAME = "icd10_portal.csv"
-CATALOG_LOCK = threading.Lock()
+BUNDLED_CATALOG = ROOT_DIR / "data" / CATALOG_NAME
 
+# Serialize changes to the active workbook and browser profile. Async workers
+# keep their own busy flags after the HTTP request has returned.
+ACTION_LOCK = threading.Lock()
 LOCK = threading.Lock()
-STATE: dict[str, Any] = {
-    "session": {"logged_in": False, "fullname": None, "checking": False, "logging_in": False, "error": None},
-    "run": {
-        "running": False,
-        "mode": None,
-        "current": 0,
-        "total": 0,
-        "ok": 0,
-        "fail": 0,
-        "logs": [],
-        "screenshots": [],
-    },
-    "stop_event": None,
-}
+
+
+def _empty_session() -> dict[str, Any]:
+    return {"logged_in": False, "fullname": None, "checking": False, "logging_in": False, "error": None}
+
+
+def _empty_run() -> dict[str, Any]:
+    return {"running": False, "mode": None, "current": 0, "total": 0,
+            "ok": 0, "fail": 0, "logs": [], "screenshots": []}
+
+
+STATE: dict[str, Any] = {"session": _empty_session(), "run": _empty_run(), "stop_event": None}
+
+
+def _portal_busy() -> bool:
+    return STATE["run"]["running"] or STATE["session"]["logging_in"] or STATE["session"]["checking"]
+
+
+def _logout() -> None:
+    """Retire the active workbook and remove only the application's Chromium profile."""
+    files = [p for p in (ACTIVE_ENTRIES_PATH, STATUS_CSV_PATH) if p.exists()]
+    archive = WORK_DIR / "archive" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    if files:
+        archive.mkdir(parents=True)
+    moved = []
+    try:
+        for path in files:
+            dest = archive / path.name
+            path.rename(dest)
+            moved.append((dest, path))
+        if PROFILE_DIR.exists():
+            shutil.rmtree(PROFILE_DIR)
+    except OSError:
+        for dest, path in reversed(moved):
+            dest.rename(path)
+        raise
+    with LOCK:
+        STATE.update(session=_empty_session(), run=_empty_run(), stop_event=None)
 
 
 def _find_free_port(preferred: int = 8765) -> int:
@@ -89,9 +117,21 @@ def _parse_row_filter(spec: str) -> set[int] | None:
     return out
 
 
+def _read_catalog() -> tuple[Path, list[dict[str, str]] | None]:
+    synced = WORK_DIR / CATALOG_NAME
+    if synced.is_file():
+        try:
+            return synced, load_catalog(synced)
+        except (OSError, ValueError):
+            if not BUNDLED_CATALOG.is_file():
+                raise
+    if BUNDLED_CATALOG.is_file():
+        return BUNDLED_CATALOG, load_catalog(BUNDLED_CATALOG)
+    return BUNDLED_CATALOG, None
+
+
 def _catalog():
-    path = WORK_DIR / CATALOG_NAME
-    return load_catalog(path) if path.exists() else None
+    return _read_catalog()[1]
 
 
 def _validate_icds(payload: dict) -> None:
@@ -137,6 +177,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
         if download_name:
             self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
         self.end_headers()
@@ -177,15 +218,15 @@ class AppHandler(BaseHTTPRequestHandler):
             self._send_file(TEMPLATES_DIR / "contoh_fiktif_ukp.xlsx", "contoh_fiktif_ukp.xlsx")
             return
 
-        if path == "/api/download/icd":
-            self._send_file(WORK_DIR / CATALOG_NAME, CATALOG_NAME)
-            return
-
-        if path == "/api/icd-catalog":
+        if path in ("/api/download/icd", "/api/icd-catalog"):
             try:
-                items = _catalog()
-                stamp = (WORK_DIR / CATALOG_NAME).stat().st_mtime if items else None
-                self._send_json(200, {"items": items or [], "updated": stamp})
+                catalog, items = _read_catalog()
+                if path == "/api/download/icd":
+                    self._send_file(catalog, CATALOG_NAME)
+                    return
+                bundled = catalog == BUNDLED_CATALOG
+                stamp = catalog.stat().st_mtime if not bundled else None
+                self._send_json(200, {"items": items or [], "updated": stamp, "bundled": bundled})
             except (OSError, ValueError) as exc:
                 self._send_json(500, {"error": str(exc)})
             return
@@ -220,17 +261,20 @@ class AppHandler(BaseHTTPRequestHandler):
 
         if path == "/api/session":
             qs = urllib.parse.parse_qs(parsed.query)
-            if qs.get("refresh", ["0"])[0] == "1" and not CATALOG_LOCK.locked():
+            if qs.get("refresh", ["0"])[0] == "1":
                 with LOCK:
-                    if STATE["run"]["running"] or STATE["session"]["logging_in"] or STATE["session"]["checking"]:
+                    if _portal_busy() or ACTION_LOCK.locked():
                         self._send_json(409, {"error": "Tunggu proses portal yang sedang berjalan selesai."})
                         return
                     STATE["session"]["checking"] = True
-                res = check_session(PROFILE_DIR)
+                try:
+                    res = check_session(PROFILE_DIR)
+                except Exception as exc:
+                    res = {**_empty_session(), "error": str(exc)}
                 with LOCK:
                     STATE["session"].update({**res, "checking": False})
             with LOCK:
-                self._send_json(200, dict(STATE["session"]))
+                self._send_json(200, {**STATE["session"], "has_profile": PROFILE_DIR.is_dir()})
             return
 
         if path == "/api/run/status":
@@ -254,6 +298,10 @@ class AppHandler(BaseHTTPRequestHandler):
             if not safe_name.endswith(".png"):
                 self._send_json(400, {"error": "Hanya file PNG yang diizinkan."})
                 return
+            with LOCK:
+                if safe_name not in STATE["run"]["screenshots"]:
+                    self._send_json(404, {"error": "Screenshot tidak tersedia."})
+                    return
             self._send_file(LOGS_DIR / safe_name)
             return
 
@@ -263,8 +311,38 @@ class AppHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
-        if CATALOG_LOCK.locked() and path in ("/api/login", "/api/run", "/api/verify-icd"):
-            self._send_json(409, {"error": "Tunggu pembaruan daftar ICD-10 selesai."})
+        if path == "/api/stop":
+            with LOCK:
+                ev = STATE.get("stop_event")
+                if ev:
+                    ev.set()
+            _append_log("Meminta penghentian aman setelah baris aktif selesai...")
+            self._send_json(200, {"stopping": True})
+            return
+
+        if not ACTION_LOCK.acquire(blocking=False):
+            self._send_json(409, {"error": "Tunggu proses yang sedang berjalan selesai."})
+            return
+        try:
+            with LOCK:
+                if _portal_busy():
+                    self._send_json(409, {"error": "Tunggu proses portal yang sedang berjalan selesai."})
+                    return
+            self._handle_action(path)
+        finally:
+            ACTION_LOCK.release()
+
+    def _handle_action(self, path: str) -> None:
+        if path == "/api/logout":
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self._send_json(403, {"error": "Logout hanya dapat dilakukan dari aplikasi."})
+                return
+            try:
+                _logout()
+            except OSError:
+                self._send_json(500, {"error": "Logout gagal. Tutup browser portal dan file status, lalu coba lagi."})
+                return
+            self._send_json(200, {"ok": True})
             return
 
         if path == "/api/upload":
@@ -296,18 +374,12 @@ class AppHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/icd-catalog/sync":
-            with LOCK:
-                if STATE["run"]["running"] or STATE["session"]["logging_in"] or STATE["session"]["checking"] or not CATALOG_LOCK.acquire(False):
-                    self._send_json(409, {"error": "Tunggu proses portal yang sedang berjalan selesai."})
-                    return
             try:
                 with portal_session(PROFILE_DIR) as (page, auth):
                     count = download_catalog(page, auth, WORK_DIR / CATALOG_NAME)
                 self._send_json(200, {"count": count})
             except Exception as exc:
                 self._send_json(502, {"error": f"Gagal memperbarui daftar ICD-10. {exc}"})
-            finally:
-                CATALOG_LOCK.release()
             return
 
         if path == "/api/verify-icd":
@@ -365,9 +437,6 @@ class AppHandler(BaseHTTPRequestHandler):
 
         if path == "/api/login":
             with LOCK:
-                if STATE["session"]["logging_in"] or STATE["session"]["checking"] or STATE["run"]["running"]:
-                    self._send_json(409, {"error": "Tunggu proses portal yang sedang berjalan selesai."})
-                    return
                 STATE["session"]["logging_in"] = True
                 STATE["session"]["error"] = None
 
@@ -378,17 +447,13 @@ class AppHandler(BaseHTTPRequestHandler):
                         STATE["session"].update({**res, "logging_in": False})
                 except Exception as exc:
                     with LOCK:
-                        STATE["session"].update({"logged_in": False, "logging_in": False, "error": str(exc)})
+                        STATE["session"].update({**_empty_session(), "error": str(exc)})
 
             threading.Thread(target=worker, daemon=True).start()
             self._send_json(200, {"started": True})
             return
 
         if path == "/api/run":
-            with LOCK:
-                if STATE["run"]["running"]:
-                    self._send_json(409, {"error": "Proses pengisian sedang berjalan."})
-                    return
             payload = _load_active_payload()
             if not payload or not payload.get("entries"):
                 self._send_json(400, {"error": "Upload file Excel/CSV terlebih dahulu di Langkah 2."})
@@ -414,21 +479,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 return
             stop_ev = threading.Event()
             with LOCK:
-                if (STATE["run"]["running"] or STATE["session"]["logging_in"]
-                        or STATE["session"]["checking"] or CATALOG_LOCK.locked()):
-                    self._send_json(409, {"error": "Tunggu proses portal yang sedang berjalan selesai."})
-                    return
                 STATE["stop_event"] = stop_ev
-                STATE["run"] = {
-                    "running": True,
-                    "mode": mode,
-                    "current": 0,
-                    "total": 0,
-                    "ok": 0,
-                    "fail": 0,
-                    "logs": [],
-                    "screenshots": [],
-                }
+                STATE["run"] = {**_empty_run(), "running": True, "mode": mode}
 
             _append_log(f"Rekap: {payload['file_name']} • Mode: {mode}")
             def on_event(ev: dict[str, Any]) -> None:
@@ -465,15 +517,6 @@ class AppHandler(BaseHTTPRequestHandler):
 
             threading.Thread(target=worker, daemon=True).start()
             self._send_json(200, {"started": True, "mode": mode})
-            return
-
-        if path == "/api/stop":
-            with LOCK:
-                ev = STATE.get("stop_event")
-                if ev:
-                    ev.set()
-            _append_log("Meminta penghentian aman setelah baris aktif selesai...")
-            self._send_json(200, {"stopping": True})
             return
 
         self._send_json(404, {"error": "Endpoint tidak ditemukan."})

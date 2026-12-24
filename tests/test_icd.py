@@ -30,6 +30,19 @@ class TestCatalog(unittest.TestCase):
         self.root = Path(tmp.name)
         self.path = self.root / app.CATALOG_NAME
 
+    def test_bundled_catalog_offline_and_sync_precedence(self):
+        with patch.object(app, "WORK_DIR", self.root):
+            path, items = app._read_catalog()
+            self.assertEqual(path, app.BUNDLED_CATALOG)
+            self.assertGreater(len(items), 18000)
+            self.assertTrue(all(set(item) == {"code", "name"} for item in items))
+            self.assertIn({"code": "A00", "name": "Cholera"}, items)
+            self.assertFalse(self.path.exists())
+            self.path.write_text("code,name\nX01,Anaemia\n")
+            self.assertEqual(app._read_catalog(), (self.path, ITEMS[:1]))
+            self.path.write_text("broken")
+            self.assertEqual(app._catalog(), items)
+
     @patch("core.icd_catalog.time.sleep")
     @patch("core.icd_catalog.fetch_page")
     def test_pagination_and_preserve_previous_if_incomplete(self, fetch, sleep):
@@ -87,7 +100,10 @@ class TestCatalog(unittest.TestCase):
         data["entries"][0]["form_data"]["diagnosis_utama"] = ["Example, specified"]
         active.write_text(json.dumps(data))
         self.path.write_text('code,name\nX01,Anaemia\nX02,"Example, unspecified"\n')
-        handler = Mock(path="/api/apply-icd-fix")
+        handler = object.__new__(app.AppHandler)
+        handler.path = "/api/apply-icd-fix"
+        handler._read_json_body = Mock()
+        handler._send_json = Mock()
         body = dict(original="Example, specified", replacement="not in dictionary",
                     row_id=1, field="diagnosis_banding")
         handler._read_json_body.return_value = body

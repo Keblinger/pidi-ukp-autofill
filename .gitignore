@@ -14,3 +14,4 @@ Thumbs.db
 *.xlsx
 !templates/template_ukp.xlsx
 !templates/contoh_fiktif_ukp.xlsx
+!data/icd10_portal.csv
