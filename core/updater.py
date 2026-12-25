@@ -45,7 +45,7 @@ MAX_MANIFEST_BYTES = 1024 * 1024
 MAX_PAYLOAD_BYTES = 50 * 1024 * 1024
 MAX_EXTRACTED_BYTES = 100 * 1024 * 1024
 MAX_INSTALLER_BYTES = 1024 * 1024 * 1024
-DEFAULT_CHECK_INTERVAL = 4 * 3600
+DEFAULT_CHECK_INTERVAL = 0
 REQUEST_TIMEOUT = 15
 DOWNLOAD_TIMEOUT = 60
 USER_AGENT = "PIDI-UKP-Autofill-Updater/1"
@@ -665,7 +665,7 @@ class UpdateManager:
             now = time.time()
             state = load_state(self.updates_dir)
             last_checked = float(state.get("last_checked", 0.0))
-            if not force and last_checked > 0 and 0 <= (now - last_checked) < self.check_interval:
+            if not force and self.check_interval > 0 and last_checked > 0 and 0 <= (now - last_checked) < self.check_interval:
                 return prev_snapshot
             self._status.update(state="checking", error=None, message=None)
 

@@ -21,14 +21,14 @@ Setelah dibuka, tampilan aplikasi akan otomatis muncul di browser Anda.
 
 ## Penggunaan
 
-1. **Rapikan data rekap pakai AI**
-   Hapus kolom **Nama Pasien** demi privasi. Salin teks panduan di Langkah 1 aplikasi, lalu kirim bersama file rekap Anda ke **ChatGPT / Gemini / Claude** untuk dibuatkan file Excel yang rapi.
-2. **Masukkan file Excel**
-   Unggah file Excel hasil tadi di Langkah 2. Aplikasi otomatis mengecek kelengkapan data dan diagnosis ICD-10.
+1. **Rapikan data rekap pakai AI (opsional)**
+   Hapus kolom **Nama Pasien** demi privasi. Klik **Buat Excel AI** di pojok kanan atas, salin prompt-nya, lalu kirim bersama file rekap Anda ke **ChatGPT / Gemini / Claude** untuk dibuatkan file Excel standar.
+2. **Upload file Excel / CSV**
+   Unggah file di tahap **1. Upload**. Aplikasi langsung membawa Anda ke tahap **2. Cek Data** dan memeriksa kelengkapan data serta diagnosis ICD-10 secara otomatis.
 3. **Login Kemenkes**
-   Di Langkah 3, klik tombol login lalu masuk ke akun Kemenkes Anda seperti biasa.
-4. **Mulai isi otomatis**
-   Pilih **Uji Coba** dulu untuk melihat hasilnya, lalu pilih **Simpan Sebagai Draf** (disarankan) agar bisa dicek ulang di website Kemenkes, atau langsung **Kirim Data Final**.
+   Klik **Login Kemenkes** di pojok kanan atas lalu masuk ke akun Kemenkes Anda seperti biasa.
+4. **Jalankan pengisian otomatis**
+   Di tahap **3. Jalankan**, pilih **Uji Coba** dulu untuk melihat hasilnya, lalu pilih **Simpan Draf** (disarankan) agar bisa dicek ulang di website Kemenkes, atau langsung **Kirim Final**.
 
 ---
 
@@ -39,7 +39,7 @@ Setelah dibuka, tampilan aplikasi akan otomatis muncul di browser Anda.
 - **Bagaimana jika internet putus di tengah jalan?**
   Jalankan ulang saja. Data yang sudah masuk otomatis dilewati agar tidak dobel.
 - **Mau ganti akun dokter lain?**
-  Klik **Logout / Ganti Akun** di Langkah 3.
+  Klik **Ganti Akun** di pojok kanan atas.
 - **Bagaimana cara update aplikasi ke versi terbaru?**
   Mulai versi **1.1.0**, aplikasi otomatis memeriksa dan mengunduh pembaruan kecil (~300 KB) di latar belakang lalu mengaktifkannya saat Anda membuka aplikasi berikutnya (atau lewat tombol **Mulai Ulang Sekarang**). Data kerja dan sesi login Kemenkes tetap aman.
 - **Ada Masalah?**

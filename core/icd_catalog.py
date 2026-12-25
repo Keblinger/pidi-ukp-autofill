@@ -37,7 +37,7 @@ def portal_session(profile_dir: Path):
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             auth = open_portal_home(page)
             if not auth:
-                raise RuntimeError("Silakan login ke portal Kemenkes di Langkah 3.")
+                raise RuntimeError("Silakan login ke portal Kemenkes terlebih dahulu.")
             yield page, auth
         finally:
             ctx.close()
@@ -53,7 +53,7 @@ def fetch_page(page, auth, query: str, number: int = 1) -> dict:
         raise RuntimeError(f"Koneksi ke API ICD-10 gagal pada halaman {number}.") from None
     try:
         if response.status in (401, 403):
-            raise RuntimeError("Sesi portal tidak aktif. Silakan login ulang di Langkah 3.")
+            raise RuntimeError("Sesi portal tidak aktif. Silakan login ulang.")
         if response.status != 200:
             raise RuntimeError(f"API ICD-10 gagal (HTTP {response.status}, halaman {number}).")
         data = response.json()["data"]
@@ -106,5 +106,5 @@ def load_catalog(path: Path) -> list[dict[str, str]]:
     with path.open(encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
     if not rows or any(not r.get("code") or not r.get("name") for r in rows):
-        raise ValueError("Daftar ICD-10 lokal tidak valid. Perbarui di Langkah 1.")
+        raise ValueError("Daftar ICD-10 lokal tidak valid. Perbarui di Kamus ICD-10.")
     return rows

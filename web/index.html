@@ -8,460 +8,1611 @@
     :root {
       --teal: #0f766e;
       --teal-dark: #115e59;
+      --teal-mid: #0d9488;
       --teal-soft: #f0fdfa;
-      --bg: #f4f7f8;
+      --teal-border: #99f6e4;
+      --bg: #f8fafc;
       --card: #ffffff;
+      --surface: #f1f5f9;
       --text: #0f172a;
       --muted: #475569;
+      --subtle: #64748b;
       --border: #e2e8f0;
-      --ok-bg: #dcfce7;
-      --ok-text: #166534;
-      --warn-bg: #fef3c7;
+      --border-strong: #cbd5e1;
+      --ok-bg: #ecfdf5;
+      --ok-text: #065f46;
+      --ok-border: #a7f3d0;
+      --ok-dot: #10b981;
+      --warn-bg: #fffbeb;
       --warn-text: #92400e;
-      --err-bg: #fee2e2;
+      --warn-border: #fde68a;
+      --warn-dot: #f59e0b;
+      --err-bg: #fef2f2;
       --err-text: #991b1b;
+      --err-border: #fecaca;
+      --err-dot: #ef4444;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.16);
     }
+
     * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
     body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
     }
-    header {
-      background: linear-gradient(135deg, var(--teal-dark), var(--teal));
-      color: #fff;
-      padding: 20px 24px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .hidden, a.btn.hidden { display: none !important; }
+
+    /* Sticky Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
     }
-    .header-inner {
-      max-width: 1080px;
+    .topbar-inner {
+      max-width: 980px;
       margin: 0 auto;
+      min-height: 60px;
+      padding: 8px 16px;
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
       gap: 12px;
+      flex-wrap: wrap;
     }
-    header h1 { margin: 0; font-size: 20px; font-weight: 700; }
-    header p { margin: 2px 0 0; font-size: 13px; opacity: 0.9; }
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      background: rgba(255,255,255,0.2);
-      color: #fff;
-    }
-    .badge.ok { background: #dcfce7; color: #166534; }
-    .badge.warn { background: #fef3c7; color: #92400e; }
-    main {
-      max-width: 1080px;
-      margin: 24px auto 48px;
-      padding: 0 16px;
-      display: grid;
-      gap: 20px;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px 22px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-    }
-    .step-header {
+    .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 12px;
+      gap: 10px;
+      min-width: 0;
     }
-    .step-num {
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      background: var(--teal);
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--teal-dark), var(--teal-mid));
       color: #fff;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-weight: 700;
-      font-size: 14px;
       flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25);
     }
-    .step-header h2 { margin: 0; font-size: 17px; }
-    .desc { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
-    .alert {
-      border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 13px;
-      margin: 12px 0;
-      border: 1px solid transparent;
+    .brand-text {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-    .alert-warn { background: var(--warn-bg); color: var(--warn-text); border-color: #fde68a; }
-    .alert-ok { background: var(--ok-bg); color: var(--ok-text); border-color: #bbf7d0; }
-    .alert-err { background: var(--err-bg); color: var(--err-text); border-color: #fecaca; }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
-    button, a.btn {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: #fff;
+    .brand-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
       color: var(--text);
-      padding: 9px 15px;
-      border-radius: 8px;
-      font-size: 13.5px;
+      margin: 0;
+      white-space: nowrap;
+    }
+    .brand-tag {
+      font-size: 11px;
       font-weight: 600;
-      cursor: pointer;
-      text-decoration: none;
+      color: var(--teal-dark);
+      background: var(--teal-soft);
+      border: 1px solid var(--teal-border);
+      padding: 1px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .util-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .divider-v {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+    .account-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .session-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      transition: background 0.15s, border-color 0.15s;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      white-space: nowrap;
+      max-width: 210px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    button:hover, a.btn:hover { background: #f8fafc; border-color: #cbd5e1; }
-    button.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
-    button.primary:hover { background: var(--teal-dark); }
-    button.danger { background: #dc2626; border-color: #dc2626; color: #fff; }
-    button.danger:hover { background: #b91c1c; }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .session-badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--subtle);
+      flex-shrink: 0;
+    }
+    .session-badge.ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border-color: var(--ok-border);
+    }
+    .session-badge.ok .dot { background: var(--ok-dot); }
+    .session-badge.warn {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border-color: var(--warn-border);
+    }
+    .session-badge.warn .dot { background: var(--warn-dot); }
+    .session-badge.busy .dot {
+      background: var(--warn-dot);
+      animation: pulse 1.1s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    /* Buttons */
+    button, a.btn {
+      appearance: none;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: background 0.14s, border-color 0.14s, color 0.14s, box-shadow 0.14s;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled), a.btn:hover {
+      background: var(--bg);
+      border-color: var(--border-strong);
+    }
+    button:focus-visible, a.btn:focus-visible, [tabindex="0"]:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--teal-mid);
+      outline-offset: 2px;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary, a.btn.primary {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled), a.btn.primary:hover {
+      background: var(--teal-dark);
+      border-color: var(--teal-dark);
+    }
+    button.danger {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #fff;
+    }
+    button.danger:hover:not(:disabled) {
+      background: #b91c1c;
+      border-color: #b91c1c;
+    }
+    button.ghost, a.btn.ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+    }
+    button.ghost:hover:not(:disabled), a.btn.ghost:hover {
+      background: var(--surface);
+      color: var(--text);
+      border-color: transparent;
+    }
+    button.btn-sm, a.btn.btn-sm {
+      font-size: 12.5px;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+    button.btn-lg {
+      font-size: 14px;
+      padding: 10px 18px;
+      border-radius: 10px;
+    }
+    button.icon-btn {
+      padding: 6px;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+    }
+    button.link-btn, a.link-btn {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: var(--teal);
+      font-weight: 600;
+      font-size: inherit;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+    }
+    button.link-btn:hover:not(:disabled), a.link-btn:hover {
+      background: transparent;
+      color: var(--teal-dark);
+    }
+
+    svg.ico {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      display: block;
+    }
+    svg.ico-lg { width: 22px; height: 22px; }
+    svg.ico-xl { width: 28px; height: 28px; }
+
+    /* Sub-header Session Strip */
+    .session-msg-bar {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 16px 10px;
+    }
+    .strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      flex-wrap: wrap;
+    }
+    .strip-warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .strip-ok { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+    .strip-err { background: var(--err-bg); color: var(--err-text); border-color: var(--err-border); }
+    .strip-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .update-banner { display: block; }
+    .update-banner ul { margin: 6px 0 0 18px; padding: 0; }
+    .update-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+
+    /* Main Container */
+    main {
+      width: 100%;
+      max-width: 980px;
+      margin: 20px auto 32px;
+      padding: 0 16px;
+      flex: 1;
+      display: grid;
+      gap: 16px;
+      align-content: start;
+    }
+
+    /* Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px;
+      gap: 6px;
+      box-shadow: var(--shadow-xs);
+    }
+    .step-btn {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      gap: 10px;
+      min-width: 0;
+    }
+    .step-btn:hover:not(:disabled):not([aria-current="step"]) {
+      background: var(--bg);
+      border-color: transparent;
+    }
+    .step-btn[aria-current="step"] {
+      background: var(--teal-soft);
+      border-color: var(--teal-border);
+    }
+    .step-btn:disabled { opacity: 0.45; }
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s, color 0.15s;
+    }
+    .step-btn[aria-current="step"] .step-num {
+      background: var(--teal);
+      color: #fff;
+    }
+    .step-btn.done .step-num {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border: 1px solid var(--ok-border);
+    }
+    .step-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .step-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+    .step-sub {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--subtle);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+    .step-btn[aria-current="step"] .step-sub { color: var(--teal-dark); }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .card-head h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .card-head p {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--subtle);
+    }
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .card-foot {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Step 1: Upload */
+    .active-file-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--teal-soft);
+      border: 1px solid var(--teal-border);
+      color: var(--teal-dark);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
     .dropzone {
-      border: 2px dashed #94a3b8;
-      border-radius: 12px;
-      padding: 26px;
+      border: 2px dashed var(--border-strong);
+      border-radius: 14px;
+      background: var(--bg);
+      padding: 40px 24px;
       text-align: center;
-      background: #f8fafc;
       cursor: pointer;
       transition: border-color 0.15s, background 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
     }
-    .dropzone:hover, .dropzone.drag { border-color: var(--teal); background: var(--teal-soft); }
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-      gap: 10px;
-      margin: 14px 0;
+    .dropzone:hover, .dropzone.drag {
+      border-color: var(--teal);
+      background: var(--teal-soft);
     }
-    .stat {
-      background: #f8fafc;
+    .dropzone-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: #fff;
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      text-align: center;
+      color: var(--teal);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 4px;
+      box-shadow: var(--shadow-xs);
     }
-    .stat .val { font-size: 22px; font-weight: 700; color: var(--teal-dark); }
-    .stat .lbl { font-size: 12px; color: var(--muted); }
-    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin-top: 12px; max-height: 360px; overflow-y: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-    th { background: #f1f5f9; position: sticky; top: 0; font-weight: 600; z-index: 1; }
+    .dropzone strong {
+      font-size: 15.5px;
+      color: var(--text);
+    }
+    .dropzone span {
+      font-size: 12.5px;
+      color: var(--subtle);
+    }
+    .upload-shortcuts {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 16px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .shortcut-links {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Step 2: Review */
+    .file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 8px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .icd-panel {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      overflow: hidden;
+      font-size: 13px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .icd-panel.ok {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-text);
+    }
+    .icd-panel.warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+    .icd-panel.err {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+      color: var(--err-text);
+    }
+    .icd-panel-head {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .icd-panel-head strong { font-weight: 700; }
+    .icd-panel-summary {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-left: 6px;
+      font-weight: 500;
+    }
+    .icd-fix-list {
+      background: #fff;
+      border-top: 1px solid var(--warn-border);
+    }
+    .icd-fix-row {
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) minmax(240px, 1.6fr) auto;
+      gap: 10px;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+    .icd-fix-row:last-child { border-bottom: 0; }
+    .icd-fix-origin {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .icd-fix-tags {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .icd-fix-term {
+      font-weight: 600;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    .icd-fix-controls {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .icd-fix-controls input[type="text"] {
+      width: 150px;
+      flex: 0 1 150px;
+    }
+    .icd-fix-controls select {
+      flex: 1 1 200px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .icd-auto-details {
+      padding: 0 14px 10px;
+      font-size: 12px;
+    }
+    .icd-auto-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      user-select: none;
+    }
+    .icd-auto-list {
+      margin: 6px 0 0;
+      padding: 8px 10px;
+      background: rgba(255, 255, 255, 0.72);
+      border-radius: 8px;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      color: var(--text);
+    }
+
+    input[type="text"], select {
+      font: inherit;
+      font-size: 12.5px;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    /* Filter Chips */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .chip-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .filter-chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      gap: 6px;
+    }
+    .filter-chip:hover:not(.active) { background: var(--surface); }
+    .filter-chip.active {
+      background: var(--text);
+      border-color: var(--text);
+      color: #fff;
+    }
+    .filter-chip .cnt {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: var(--surface);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .filter-chip.active .cnt {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+    .filter-chip.is-ok .cnt { background: var(--ok-bg); color: var(--ok-text); }
+    .filter-chip.is-ok.active { background: var(--ok-text); border-color: var(--ok-text); }
+    .filter-chip.is-ok.active .cnt { background: rgba(255, 255, 255, 0.22); color: #fff; }
+    .filter-chip.is-warn .cnt { background: var(--warn-bg); color: var(--warn-text); }
+    .filter-chip.is-warn.active { background: var(--warn-text); border-color: var(--warn-text); }
+    .filter-chip.is-warn.active .cnt { background: rgba(255, 255, 255, 0.22); color: #fff; }
+    .filter-chip.is-err .cnt { background: var(--err-bg); color: var(--err-text); }
+    .filter-chip.is-err.active { background: var(--err-text); border-color: var(--err-text); }
+    .filter-chip.is-err.active .cnt { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+    .ref-summary {
+      font-size: 12px;
+      color: var(--subtle);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    /* Table */
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+      max-height: 400px;
+      overflow-y: auto;
+      background: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      min-width: 680px;
+    }
+    th, td {
+      padding: 10px 11px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    tbody tr:last-child td { border-bottom: 0; }
+    th {
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr:hover { background: #fbfdfe; }
+    .cell-patient { display: flex; flex-direction: column; gap: 1px; }
+    .cell-patient strong { font-size: 13px; }
+    .cell-sub { font-size: 11px; color: var(--subtle); }
     .pill {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       padding: 2px 8px;
       border-radius: 999px;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       white-space: nowrap;
     }
     .pill-ok { background: var(--ok-bg); color: var(--ok-text); }
     .pill-warn { background: var(--warn-bg); color: var(--warn-text); }
     .pill-err { background: var(--err-bg); color: var(--err-text); }
+    .pill-neutral { background: var(--surface); color: var(--muted); }
+    .note-inline {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--subtle);
+      line-height: 1.35;
+      max-width: 220px;
+    }
+    .note-more-btn {
+      border: 0;
+      background: var(--surface);
+      color: var(--teal-dark);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 4px;
+      cursor: pointer;
+    }
+    .note-more-btn:hover { background: #e2e8f0; }
+    .notes-expanded {
+      margin: 5px 0 0;
+      padding-left: 14px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .notes-expanded li { margin-bottom: 2px; }
+    .table-empty {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--subtle);
+      font-size: 13px;
+    }
+
+    /* Step 3: Run */
+    .run-context {
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .modes {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
-      margin: 12px 0;
+      margin: 14px 0 16px;
     }
     .mode-card {
-      border: 2px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
+      position: relative;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
       cursor: pointer;
       display: flex;
       gap: 10px;
       align-items: flex-start;
+      background: #fff;
+      transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
     }
-    .mode-card.active { border-color: var(--teal); background: var(--teal-soft); }
-    .mode-card strong { display: block; font-size: 14px; }
-    .mode-card span { font-size: 12px; color: var(--muted); }
+    .mode-card:hover { border-color: var(--border-strong); background: var(--bg); }
+    .mode-card.active {
+      border-color: var(--teal);
+      background: var(--teal-soft);
+      box-shadow: 0 0 0 1px var(--teal-border);
+    }
+    .mode-card input[type="radio"] {
+      margin-top: 3px;
+      accent-color: var(--teal);
+      flex-shrink: 0;
+    }
+    .mode-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .mode-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .mode-card strong { font-size: 14px; color: var(--text); }
+    .mode-card .mode-desc { font-size: 12px; color: var(--subtle); line-height: 1.35; }
+    .mode-card.active .mode-desc { color: var(--teal-dark); }
+
+    .run-action-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .adv-details {
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      padding: 0 14px;
+    }
+    .adv-details summary {
+      cursor: pointer;
+      padding: 10px 0;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      user-select: none;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .adv-details summary::-webkit-details-marker { display: none; }
+    .adv-details summary::before {
+      content: "▸";
+      display: inline-block;
+      transition: transform 0.15s;
+      color: var(--subtle);
+    }
+    .adv-details[open] summary::before { transform: rotate(90deg); }
+    .adv-body {
+      padding: 4px 0 14px;
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-top: 1px solid var(--border);
+    }
+    .adv-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 10px;
+    }
+    .adv-field label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .adv-field input[type="text"] { width: 210px; }
+    .adv-note {
+      width: 100%;
+      margin: 2px 0 0;
+      font-size: 11.5px;
+      color: var(--subtle);
+    }
+
+    /* Run Output */
+    .run-output {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      gap: 12px;
+    }
+    .progress-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .progress-bar {
       width: 100%;
-      height: 14px;
-      background: #e2e8f0;
+      height: 10px;
+      background: var(--surface);
       border-radius: 999px;
       overflow: hidden;
-      margin: 12px 0 8px;
     }
     .progress-fill {
       height: 100%;
       width: 0%;
-      background: var(--teal);
-      transition: width 0.3s;
+      background: linear-gradient(90deg, var(--teal), var(--teal-mid));
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .shot-card {
+      display: block;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      transition: border-color 0.14s, box-shadow 0.14s;
+    }
+    .shot-card:hover {
+      border-color: var(--teal);
+      box-shadow: var(--shadow-sm);
+    }
+    .shot-card img {
+      display: block;
+      width: 100%;
+      height: 145px;
+      object-fit: cover;
+      object-position: top;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .shot-card div {
+      padding: 6px 9px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .log-details {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .log-details summary {
+      cursor: pointer;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--bg);
+      user-select: none;
     }
     .log-box {
       background: #0f172a;
       color: #e2e8f0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.5;
       padding: 12px;
-      border-radius: 10px;
       max-height: 220px;
       overflow-y: auto;
       white-space: pre-wrap;
+      margin: 0;
     }
-    .gallery {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-      gap: 10px;
-      margin-top: 12px;
-    }
-    .shot-card {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px;
-      background: #fff;
-      font-size: 12px;
-      text-align: center;
-    }
-    .shot-card img { width: 100%; height: 140px; object-fit: cover; object-position: top; border-radius: 4px; }
-    details pre {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
-      font-size: 11.5px;
-      max-height: 260px;
-      overflow: auto;
-      white-space: pre-wrap;
-    }
-    input[type="text"], select {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 13px;
-    }
-    .icd-item {
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: calc(100vh - 32px);
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: var(--shadow-lg);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .modal-head h3 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: grid;
+      gap: 12px;
+    }
+    .steps-mini {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--text);
+      display: grid;
+      gap: 4px;
+    }
+    .modal-btn-row {
+      display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 8px 10px;
+      align-items: center;
+    }
+    .prompt-details {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0 12px;
+      background: var(--bg);
+    }
+    .prompt-details summary {
+      cursor: pointer;
+      padding: 9px 0;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--teal);
+      user-select: none;
+    }
+    .prompt-details pre {
+      margin: 0 0 12px;
+      padding: 10px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 11px;
+      line-height: 1.45;
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      color: var(--text);
+    }
+
+    .catalog-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .catalog-status { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+    .catalog-search-input { width: 100%; padding: 9px 12px; font-size: 13.5px; }
+    .catalog-hits {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      max-height: 270px;
+      overflow-y: auto;
+      background: #fff;
+    }
+    .catalog-hit-meta {
+      padding: 6px 12px;
+      font-size: 11.5px;
+      color: var(--subtle);
+      background: var(--bg);
       border-bottom: 1px solid var(--border);
+    }
+    .catalog-hit {
+      width: 100%;
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      border-radius: 0;
+      background: #fff;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .catalog-hit:last-child { border-bottom: 0; }
+    .catalog-hit:hover { background: var(--teal-soft); }
+    .catalog-hit-main {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .catalog-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--teal-dark);
+      background: var(--teal-soft);
+      padding: 1px 6px;
+      border-radius: 5px;
+      flex-shrink: 0;
+    }
+    .catalog-copy-hint {
+      font-size: 11px;
+      color: var(--subtle);
+      flex-shrink: 0;
+    }
+    .catalog-empty {
+      padding: 20px;
+      text-align: center;
+      color: var(--subtle);
       font-size: 12.5px;
     }
-    .icd-item select { max-width: min(540px, 76vw); }
-    .icd-item > span { overflow-wrap: anywhere; }
-    #catalogHits { max-height: 230px; overflow: auto; }
-    #catalogQuery { width: min(100%, 430px); }
+
+    /* Footer */
     footer {
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 12px 16px 24px;
       text-align: center;
-      color: var(--muted);
       font-size: 12px;
-      padding-bottom: 24px;
+      color: var(--subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-    .hidden, a.btn.hidden { display: none; }
-    .update-banner { margin: 0; }
-    .update-banner ul { margin: 6px 0 0 18px; padding: 0; }
-    .update-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
-    .update-link {
-      background: transparent;
-      border: 0;
-      color: var(--teal-dark);
-      padding: 0 4px;
-      font-size: 12px;
-      font-weight: 600;
-      text-decoration: underline;
+    .footer-sep { opacity: 0.45; }
+
+    /* Toast */
+    .toast-host {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 100;
+      display: grid;
+      gap: 8px;
+      pointer-events: none;
     }
-    .update-link:hover { background: transparent; color: var(--teal); }
+    .toast {
+      background: #0f172a;
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 9px 14px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      max-width: 340px;
+      animation: slideIn 0.18s ease-out;
+    }
+    .toast.ok { background: #065f46; }
+    .toast.warn { background: #92400e; }
+    .toast.err { background: #991b1b; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Responsive */
+    @media (max-width: 780px) {
+      .divider-v { display: none; }
+      .icd-fix-row {
+        grid-template-columns: 1fr;
+        align-items: stretch;
+      }
+      .modes { grid-template-columns: 1fr; }
+      .card { padding: 16px; }
+      .dropzone { padding: 30px 16px; }
+      .step-btn { padding: 8px 9px; gap: 7px; }
+      .step-num { width: 24px; height: 24px; font-size: 11.5px; }
+      .step-title { font-size: 12.5px; }
+      .step-sub { font-size: 10.5px; }
+    }
+    @media (max-width: 560px) {
+      .topbar-inner { padding: 8px 12px; }
+      .brand-tag { display: none; }
+      .step-sub { display: none; }
+      .step-btn { justify-content: center; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="header-inner">
-      <div>
-        <h1>PIDI UKP Autofill</h1>
-        <p>Asisten pengisian Logbook UKP Rumah Sakit Kemenkes — 100% lokal di komputer Anda</p>
+  <!-- STICKY HEADER -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="ico ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+            <rect x="9" y="3" width="6" height="4" rx="1" />
+            <path d="m9 14 2 2 4-4" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">PIDI UKP Autofill</h1>
+          <span class="brand-tag">RS Kemenkes</span>
+        </div>
       </div>
-      <div>
-        <span id="sessionBadge" class="badge warn">Memeriksa login...</span>
+
+      <div class="topbar-right">
+        <div class="util-group">
+          <button type="button" class="btn-sm ghost" id="btnOpenAiModal">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+            Buat Excel AI
+          </button>
+          <button type="button" class="btn-sm ghost" id="btnOpenIcdModal">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            Kamus ICD-10
+          </button>
+        </div>
+
+        <span class="divider-v" aria-hidden="true"></span>
+
+        <div class="account-strip">
+          <span id="sessionBadge" class="session-badge warn" role="status"><span class="dot" aria-hidden="true"></span><span id="sessionBadgeText">Memeriksa…</span></span>
+          <button type="button" class="btn-sm primary" id="btnLogin">Login Kemenkes</button>
+          <button type="button" class="icon-btn hidden" id="btnCheckSession" title="Cek ulang status login" aria-label="Cek ulang status login">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          </button>
+          <button type="button" class="btn-sm ghost hidden" id="btnLogout">Ganti Akun</button>
+        </div>
       </div>
+    </div>
+
+    <div id="sessionMsgWrap" class="session-msg-bar hidden">
+      <div id="sessionMsg" role="status" class="strip strip-warn"></div>
     </div>
   </header>
 
   <main>
-    <div id="updateBanner" class="alert alert-ok update-banner hidden" role="status" aria-live="polite"></div>
+    <div id="updateBanner" class="strip strip-ok update-banner hidden" role="status" aria-live="polite"></div>
 
-    <!-- STEP 1 -->
-    <section class="card">
-      <div class="step-header">
-        <span class="step-num">1</span>
-        <h2>Buat Excel Standar Pakai ChatGPT / Gemini / Claude</h2>
-      </div>
-      <p class="desc">
-        Format rekap SIMRS tiap rumah sakit berbeda-beda. Cukup salin prompt ini, lalu tempel bersama file rekap Anda
-        (Excel, CSV, catatan teks, atau foto tabel) ke chatbot AI favorit Anda agar otomatis dirapikan ke format H&amp;P standar portal Kemenkes.
-      </p>
-      <div class="alert alert-warn">
-        <strong>Penting untuk Privasi Pasien:</strong> Sebelum mengunggah rekap ke chatbot publik (ChatGPT/Gemini/Claude),
-        <strong>hapus kolom Nama Lengkap Pasien</strong> terlebih dahulu. Cukup sisakan Inisial/No. RM dan data klinisnya.
-      </div>
-      <div class="btn-row">
-        <button class="primary" id="btnCopyPrompt">📋 Salin Master Prompt</button>
-        <a class="btn" href="/api/download/template">⬇ Download Template Excel</a>
-        <a class="btn" href="/api/download/contoh">⬇ Download Contoh Fiktif (3 Kasus)</a>
-      </div>
-      <div class="btn-row">
-        <button id="syncCatalog">Perbarui daftar ICD-10</button>
-        <a class="btn hidden" id="downloadCatalog" href="/api/download/icd">Unduh daftar ICD-10 (.csv)</a>
-        <span id="catalogInfo" role="status" class="desc"></span>
-      </div>
-      <p class="desc">Daftar ICD-10 sudah tersedia untuk pencarian dan verifikasi tanpa login. Untuk chatbot, lampirkan <strong id="catalogPath">data/icd10_portal.csv</strong> dari folder aplikasi. Login di Langkah 3 untuk memperbarui daftar dari portal.</p>
-      <div id="catalogSearch" class="hidden">
-        <input type="text" id="catalogQuery" aria-label="Cari ICD-10" placeholder="Cari kode atau nama ICD-10 di daftar lokal" />
-        <div id="catalogHits" aria-live="polite"></div>
-      </div>
-      <div id="copyFeedback" class="alert alert-ok hidden">Prompt berhasil disalin! Sekarang tempel ke ChatGPT / Gemini / Claude bersama rekap anonim Anda.</div>
-      <details style="margin-top: 8px;">
-        <summary style="cursor:pointer; font-size:13px; color: var(--teal); font-weight:600;">Lihat isi Master Prompt</summary>
-        <pre id="promptPreview">Memuat prompt...</pre>
-      </details>
-    </section>
+    <!-- 3-STEP STEPPER -->
+    <nav id="stepper" class="stepper" aria-label="Tahapan pengisian UKP">
+      <button type="button" class="step-btn" id="stepBtn1" data-step="1" aria-current="step">
+        <span class="step-num" id="stepNum1">1</span>
+        <span class="step-meta">
+          <span class="step-title">Upload</span>
+          <span class="step-sub" id="stepSub1">Pilih file</span>
+        </span>
+      </button>
+      <button type="button" class="step-btn" id="stepBtn2" data-step="2" disabled>
+        <span class="step-num" id="stepNum2">2</span>
+        <span class="step-meta">
+          <span class="step-title">Cek Data</span>
+          <span class="step-sub" id="stepSub2">Belum ada data</span>
+        </span>
+      </button>
+      <button type="button" class="step-btn" id="stepBtn3" data-step="3" disabled>
+        <span class="step-num" id="stepNum3">3</span>
+        <span class="step-meta">
+          <span class="step-title">Jalankan</span>
+          <span class="step-sub" id="stepSub3">Uji Coba</span>
+        </span>
+      </button>
+    </nav>
 
-    <!-- STEP 2 -->
-    <section class="card">
-      <div class="step-header">
-        <span class="step-num">2</span>
-        <h2>Upload &amp; Validasi File Excel / CSV</h2>
+    <!-- STEP 1: UPLOAD -->
+    <section id="stepUpload" class="card">
+      <div id="activeFileBanner" class="active-file-bar hidden">
+        <span>File aktif: <strong id="activeFileBannerName"></strong></span>
+        <button type="button" class="btn-sm primary" id="btnBackToReview">Kembali ke Cek Data →</button>
       </div>
-      <p class="desc">Unggah file <code>.xlsx</code> atau <code>.csv</code> hasil dari Step 1 (atau coba dulu pakai <em>Contoh Fiktif</em> di atas).</p>
 
-      <div id="dropzone" class="dropzone">
-        <strong>Klik di sini atau tarik file Excel (.xlsx) / CSV ke kotak ini</strong>
-        <div style="font-size:12.5px; color:var(--muted); margin-top:4px;">Data diproses 100% di komputer Anda, tidak dikirim ke server lain.</div>
+      <div class="card-head">
+        <div>
+          <h2>Upload File UKP</h2>
+          <p>Pilih Excel (.xlsx) atau CSV. Diagnosis ICD-10 dicek otomatis.</p>
+        </div>
+      </div>
+
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload file Excel atau CSV">
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg class="ico ico-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <strong>Tarik file Excel (.xlsx) atau CSV ke sini</strong>
+        <span>atau klik untuk memilih • Diproses 100% lokal</span>
         <input id="fileInput" type="file" accept=".xlsx,.xlsm,.csv" class="hidden" />
       </div>
 
-      <div id="uploadError" class="alert alert-err hidden"></div>
+      <div id="uploadError" class="strip strip-err hidden" role="alert" style="margin-top:12px;"></div>
 
-      <div id="entriesSection" class="hidden">
-        <div class="stats-grid">
-          <div class="stat"><div class="val" id="statTotal">0</div><div class="lbl">Total Baris</div></div>
-          <div class="stat"><div class="val" id="statValid" style="color:var(--ok-text)">0</div><div class="lbl">Lolos Validasi</div></div>
-          <div class="stat"><div class="val" id="statWarn" style="color:var(--warn-text)">0</div><div class="lbl">Peringatan</div></div>
-          <div class="stat"><div class="val" id="statErr" style="color:var(--err-text)">0</div><div class="lbl">Error</div></div>
-          <div class="stat"><div class="val" id="statRujuk">0</div><div class="lbl">Rujuk (SKDI)</div></div>
-          <div class="stat"><div class="val" id="statTidakRujuk">0</div><div class="lbl">Tidak rujuk</div></div>
+      <div class="upload-shortcuts">
+        <span>Belum punya Excel standar?</span>
+        <span class="shortcut-links">
+          <button type="button" class="link-btn" id="btnShortcutAi">Buat pakai AI</button>
+          <span class="footer-sep">•</span>
+          <a class="link-btn" href="/api/download/template">Template (.xlsx)</a>
+          <span class="footer-sep">•</span>
+          <a class="link-btn" href="/api/download/contoh">Contoh (.xlsx)</a>
+        </span>
+      </div>
+    </section>
+
+    <!-- STEP 2: REVIEW -->
+    <section id="stepReview" class="card hidden">
+      <div id="entriesSection">
+        <div class="card-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">
+            <h2>Cek Data</h2>
+            <span class="file-chip" id="activeFileName" title="File aktif">—</span>
+          </div>
+          <div class="card-actions">
+            <button type="button" class="btn-sm" id="btnChangeFile">Ganti File</button>
+            <button type="button" class="btn-sm" id="btnVerifyIcd">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              Cek Ulang ICD-10
+            </button>
+            <button type="button" class="btn-sm primary" id="btnNextToRun">Lanjut Jalankan →</button>
+          </div>
         </div>
 
-        <div class="btn-row">
-          <button class="primary" id="btnVerifyIcd">🔍 Verifikasi Diagnosis ICD-10</button>
-          <span style="font-size:12.5px; color:var(--muted); align-self:center;">Jika tersedia, daftar lokal dipakai untuk memeriksa diagnosis utama dan banding. Baris dengan kesalahan dilewati.</span>
-        </div>
+        <div id="reviewWarningBanner" class="strip strip-err hidden" role="alert" style="margin-bottom:12px;"></div>
 
-        <div id="icdReport" class="hidden" style="border:1px solid var(--border); border-radius:10px; margin-top:10px; overflow:hidden;"></div>
+        <div id="icdReport" class="icd-panel hidden" aria-live="polite"></div>
+
+        <div class="filter-bar">
+          <div class="chip-group" role="tablist" aria-label="Filter status baris">
+            <button type="button" class="filter-chip active" data-filter="ALL">Semua <span class="cnt tabular" id="statTotal">0</span></button>
+            <button type="button" class="filter-chip is-ok" data-filter="VALID">Siap <span class="cnt tabular" id="statValid">0</span></button>
+            <button type="button" class="filter-chip is-warn" data-filter="WARNING">Catatan <span class="cnt tabular" id="statWarn">0</span></button>
+            <button type="button" class="filter-chip is-err" data-filter="ERROR">Error <span class="cnt tabular" id="statErr">0</span></button>
+          </div>
+          <div class="ref-summary tabular">
+            Rujuk: <strong id="statRujuk">0</strong> • Tidak rujuk: <strong id="statTidakRujuk">0</strong>
+          </div>
+        </div>
 
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>No</th>
-                <th>RM</th>
-                <th>Inisial</th>
-                <th>Tgl</th>
-                <th>Pasien</th>
-                <th>BB/TB</th>
+                <th style="width:42px;">No</th>
+                <th style="width:128px;">Pasien</th>
+                <th style="width:88px;">Tgl</th>
+                <th style="width:70px;">BB/TB</th>
                 <th>Diagnosis Utama</th>
                 <th>Diagnosis Banding</th>
-                <th>Rujukan</th>
-                <th>Status</th>
+                <th style="width:94px;">Rujukan</th>
+                <th style="width:190px;">Status</th>
               </tr>
             </thead>
             <tbody id="entriesBody"></tbody>
           </table>
         </div>
+
+        <div class="card-foot">
+          <button type="button" class="ghost" id="btnBackUpload">← Upload Ulang</button>
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <span id="reviewReadyText" class="ref-summary tabular"></span>
+            <button type="button" class="primary" id="btnNextToRunFoot">Lanjut Jalankan →</button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- STEP 3 -->
-    <section class="card">
-      <div class="step-header">
-        <span class="step-num">3</span>
-        <h2>Akun Portal Kemenkes</h2>
+    <!-- STEP 3: RUN -->
+    <section id="stepRun" class="card hidden">
+      <div id="runLoginGate" class="strip strip-warn hidden" style="margin-bottom:14px;">
+        <span class="strip-left">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Login dulu ke portal Kemenkes sebelum menjalankan.</span>
+        </span>
+        <span style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-sm hidden" id="btnCheckSessionGate">Cek Status</button>
+          <button type="button" class="btn-sm primary" id="btnLoginGate">Login Kemenkes</button>
+        </span>
       </div>
-      <p class="desc">
-        Klik tombol di bawah untuk membuka browser resmi ke portal Kemenkes. Login seperti biasa (termasuk CAPTCHA / OTP).
-        Setelah dashboard peserta muncul, jendela akan otomatis menutup dan sesi tersimpan di komputer Anda.
-        Untuk berganti akun, logout sebelum mengunggah rekap baru.
-      </p>
-      <div class="btn-row">
-        <button class="primary" id="btnLogin">🔐 Buka Browser &amp; Login Kemenkes</button>
-        <button id="btnCheckSession">🔄 Cek Ulang Status Login</button>
-        <button id="btnLogout" class="hidden">Logout / Ganti Akun</button>
-      </div>
-      <div id="sessionMsg" role="status" class="alert alert-warn hidden"></div>
-    </section>
 
-    <!-- STEP 4 -->
-    <section class="card">
-      <div class="step-header">
-        <span class="step-num">4</span>
-        <h2>Jalankan Pengisian Otomatis</h2>
+      <div class="card-head" style="margin-bottom:8px;">
+        <div>
+          <h2>Jalankan Pengisian</h2>
+          <p class="run-context" id="runContextText">—</p>
+        </div>
       </div>
-      <p class="desc">Untuk pertama kali, selalu coba <strong>Uji Coba (Dry-Run)</strong> atau <strong>Simpan Sebagai Draf</strong> terlebih dahulu agar Anda bisa memastikan hasilnya sesuai.</p>
+
+      <div id="runError" class="strip strip-err hidden" role="alert" style="margin-bottom:10px;"></div>
 
       <div class="modes" id="modeCards">
         <label class="mode-card active" data-mode="dry-run">
           <input type="radio" name="execMode" value="dry-run" checked />
-          <div>
-            <strong>Uji Coba (Dry-Run)</strong>
-            <span>Default 2 baris + screenshot bukti. TIDAK klik Draf maupun Kirim.</span>
-          </div>
+          <span class="mode-body">
+            <span class="mode-title-row"><strong>Uji Coba</strong></span>
+            <span class="mode-desc">Isi 2 baris + screenshot. Tanpa simpan.</span>
+          </span>
         </label>
         <label class="mode-card" data-mode="draft">
           <input type="radio" name="execMode" value="draft" />
-          <div>
-            <strong>Simpan Sebagai Draf (Disarankan)</strong>
-            <span>Masuk ke daftar Draf portal Kemenkes agar bisa direview sebelum dikirim final.</span>
-          </div>
+          <span class="mode-body">
+            <span class="mode-title-row">
+              <strong>Simpan Draf</strong>
+              <span class="pill pill-ok">Disarankan</span>
+            </span>
+            <span class="mode-desc">Masuk draf portal untuk dicek ulang.</span>
+          </span>
         </label>
         <label class="mode-card" data-mode="submit">
           <input type="radio" name="execMode" value="submit" />
-          <div>
-            <strong>Kirim Data Final</strong>
-            <span>Setelah Anda konfirmasi, aplikasi otomatis mengeklik Kirim Data lalu Tambah untuk tiap baris. Riwayat portal diperiksa sebelum pengiriman.</span>
+          <span class="mode-body">
+            <span class="mode-title-row"><strong>Kirim Final</strong></span>
+            <span class="mode-desc">Langsung kirim + cek duplikat otomatis.</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="run-action-bar">
+        <button type="button" class="primary btn-lg" id="btnStartRun">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          <span id="btnStartRunLabel">Mulai Uji Coba</span>
+        </button>
+        <button type="button" class="danger hidden" id="btnStopRun" disabled>Stop</button>
+        <a id="btnDownloadCsv" class="btn hidden" href="/api/download/status-csv">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Unduh Status CSV
+        </a>
+      </div>
+
+      <details id="advancedRunOpts" class="adv-details">
+        <summary>Opsi lanjutan</summary>
+        <div class="adv-body">
+          <div class="adv-field">
+            <label for="rowFilter">Filter baris (opsional)</label>
+            <input id="rowFilter" type="text" placeholder="cth: 1-3 atau 1,4" />
           </div>
-        </label>
+          <div class="adv-field">
+            <button type="button" id="btnCheckVisits">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              Cek Duplikat di Portal
+            </button>
+          </div>
+          <p class="adv-note">Mencocokkan nomor RM dan tanggal tanpa menyimpan data.</p>
+        </div>
+      </details>
+
+      <div id="runOutput" class="run-output hidden">
+        <div class="progress-head">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span id="runStatePill" class="pill pill-neutral">Siap</span>
+            <span id="progressText" role="status" class="tabular" style="font-size:13px; font-weight:600;">—</span>
+          </div>
+          <span id="runStatsInline" class="ref-summary tabular"></span>
+        </div>
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+        <div id="gallery" class="gallery"></div>
+        <details id="logDetails" class="log-details">
+          <summary>Log aktivitas</summary>
+          <pre id="logBox" class="log-box"></pre>
+        </details>
       </div>
 
-      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin:10px 0;">
-        <label style="font-size:13px;">Filter baris (opsional):
-          <input id="rowFilter" type="text" placeholder="Kosong = default (cth: 1-3 atau 1,4)" style="width:230px; margin-left:6px;" />
-        </label>
-        <button id="btnCheckVisits">Cek riwayat portal</button>
-        <button class="primary" id="btnStartRun">▶ Mulai Jalankan</button>
-        <button class="danger" id="btnStopRun" disabled>⏹ Stop</button>
-        <a id="btnDownloadCsv" class="btn hidden" href="/api/download/status-csv">⬇ Download Status CSV</a>
+      <div class="card-foot">
+        <button type="button" class="ghost" id="btnBackReview">← Kembali ke Cek Data</button>
       </div>
-
-      <p class="desc">Cek riwayat mencocokkan nomor RM dan tanggal pelayanan tanpa menyimpan data. Pemeriksaan ini juga berjalan otomatis sebelum simpan draf atau kirim final. Lihat alasan tiap baris dilewati di log.</p>
-      <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
-      <div id="progressText" role="status" style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">Belum ada proses berjalan.</div>
-      <div id="logBox" class="log-box">Log aktivitas akan tampil di sini...</div>
-      <div id="gallery" class="gallery"></div>
     </section>
   </main>
 
   <footer>
-    <span id="appVersion">PIDI UKP Autofill</span> (Open-Source MIT) • Bukan aplikasi resmi Kemenkes • Tanggung jawab verifikasi medis tetap pada dokter peserta PIDI.
-    • <button type="button" id="btnCheckUpdate" class="update-link">Cek pembaruan</button>
+    <span id="appVersion">PIDI UKP Autofill</span>
+    <span class="footer-sep">•</span>
+    <span>Lokal &amp; Open-Source</span>
+    <span class="footer-sep">•</span>
+    <button type="button" class="link-btn" id="btnCheckUpdate">Cek pembaruan</button>
     <span id="updateCheckNote"></span>
   </footer>
 
+  <!-- MODAL: BUAT EXCEL AI -->
+  <div id="aiModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="aiModalTitle">Buat Excel Standar pakai AI</h3>
+        <button type="button" class="icon-btn ghost" data-close-modal="aiModal" aria-label="Tutup">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="strip strip-warn" style="font-size:12.5px;">
+          <span><strong>Privasi:</strong> Hapus kolom Nama Pasien sebelum unggah ke ChatGPT / Gemini / Claude.</span>
+        </div>
+
+        <ol class="steps-mini">
+          <li>Salin prompt di bawah ini.</li>
+          <li>Lampirkan rekap anonim + <code id="catalogPath">data/icd10_portal.csv</code> ke chatbot AI.</li>
+          <li>Simpan hasil <code>.xlsx</code> / <code>.csv</code> lalu upload di Tahap 1.</li>
+        </ol>
+
+        <div class="modal-btn-row">
+          <button type="button" class="primary" id="btnCopyPrompt">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span id="btnCopyPromptLabel">Salin Prompt</span>
+          </button>
+          <a class="btn btn-sm" href="/api/download/template">Template (.xlsx)</a>
+          <a class="btn btn-sm" href="/api/download/contoh">Contoh (.xlsx)</a>
+          <a class="btn btn-sm hidden" id="downloadCatalogAi" href="/api/download/icd">ICD-10 (.csv)</a>
+        </div>
+
+        <div id="copyFeedback" class="strip strip-ok hidden" style="font-size:12.5px;">Prompt berhasil disalin.</div>
+
+        <details class="prompt-details">
+          <summary>Lihat isi prompt</summary>
+          <pre id="promptPreview">Memuat prompt...</pre>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: KAMUS ICD-10 -->
+  <div id="icdModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="icdModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="icdModalTitle">Kamus ICD-10 Portal</h3>
+        <button type="button" class="icon-btn ghost" data-close-modal="icdModal" aria-label="Tutup">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="catalog-top">
+          <span id="catalogInfo" role="status" class="catalog-status tabular">Memuat kamus ICD-10…</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn-sm" id="syncCatalog">Perbarui</button>
+            <a class="btn btn-sm hidden" id="downloadCatalog" href="/api/download/icd">Unduh CSV</a>
+          </div>
+        </div>
+
+        <div id="catalogSearch" class="hidden">
+          <input type="text" id="catalogQuery" class="catalog-search-input" aria-label="Cari ICD-10" placeholder="Cari kode atau nama (cth: A00, pharyngitis, anaemia)..." />
+          <div id="catalogHits" class="catalog-hits" aria-live="polite" style="margin-top:8px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
   <script>
+    const MODE_META = {
+      "dry-run": { title: "Uji Coba", cta: "Mulai Uji Coba" },
+      "draft": { title: "Simpan Draf", cta: "Simpan ke Draf" },
+      "submit": { title: "Kirim Final", cta: "Kirim Data Final" },
+    };
+
     let promptText = "";
+    let catalog = [];
+    let activeData = null;
+    let currentStep = 1;
+    let statusFilter = "ALL";
+    let expandedRows = new Set();
+    let lastIcdReport = null;
     let pollTimer = null;
+    let runMode = "dry-run";
+    let lastFocusedBeforeModal = null;
+
+    let sessionState = {
+      logged_in: false,
+      fullname: null,
+      has_profile: false,
+      logging_in: false,
+      checking: false,
+      error: null,
+    };
+    let runState = {
+      running: false,
+      mode: null,
+      current: 0,
+      total: 0,
+      ok: 0,
+      fail: 0,
+      has_status_csv: false,
+    };
+    let sessionBusy = false;
+    let runBusy = false;
+    let syncBusy = false;
+    let verifyBusy = false;
+
+    const $ = (id) => document.getElementById(id);
 
     async function api(url, opts = {}) {
       const res = await fetch(url, opts);
@@ -471,68 +1622,266 @@
     }
 
     function escapeHtml(s) {
-      return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+      return String(s ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      }[m]));
     }
 
-    async function loadPrompt() {
-      const d = await api("/api/prompt");
-      promptText = d.prompt;
-      document.getElementById("promptPreview").textContent = promptText;
+    function showToast(msg, kind = "") {
+      const host = $("toastHost");
+      const el = document.createElement("div");
+      el.className = "toast" + (kind ? ` ${kind}` : "");
+      el.textContent = msg;
+      host.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.2s";
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
     }
 
-    document.getElementById("btnCopyPrompt").addEventListener("click", async () => {
+    async function copyText(text) {
       try {
-        await navigator.clipboard.writeText(promptText);
+        await navigator.clipboard.writeText(text);
+        return true;
       } catch {
         const ta = document.createElement("textarea");
-        ta.value = promptText;
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
         document.body.appendChild(ta);
         ta.select();
-        document.execCommand("copy");
+        let ok = false;
+        try { ok = document.execCommand("copy"); } catch { ok = false; }
         ta.remove();
+        return ok;
       }
-      const fb = document.getElementById("copyFeedback");
-      fb.classList.remove("hidden");
-      setTimeout(() => fb.classList.add("hidden"), 4000);
-    });
-
-    function renderEntries(data) {
-      if (!data || !data.loaded) return;
-      document.getElementById("entriesSection").classList.remove("hidden");
-      const s = data.summary || {};
-      document.getElementById("statTotal").textContent = s.total ?? 0;
-      document.getElementById("statValid").textContent = s.valid ?? 0;
-      document.getElementById("statWarn").textContent = s.with_warnings ?? 0;
-      document.getElementById("statErr").textContent = s.with_errors ?? 0;
-      document.getElementById("statRujuk").textContent = s.rujuk ?? 0;
-      document.getElementById("statTidakRujuk").textContent = s.tidak_rujuk ?? 0;
-
-      const body = document.getElementById("entriesBody");
-      body.innerHTML = (data.entries || []).map(e => {
-        const f = e.form_data || {};
-        const v = e.validation || {};
-        const pillCls = v.status === "ERROR" ? "pill-err" : (v.status === "WARNING" ? "pill-warn" : "pill-ok");
-        const notes = [...(v.errors || []), ...(v.warnings || []), ...(v.auto_fixes || [])];
-        const titleAttr = escapeHtml(notes.join("\n"));
-        const rjCls = f.status_rujukan === "Rujuk" ? "pill-err" : "pill-ok";
-        return `<tr>
-          <td>${escapeHtml(e.row_id)}</td>
-          <td>${escapeHtml(f.no_rekam_medis)}</td>
-          <td><strong>${escapeHtml(f.inisial_pasien)}</strong></td>
-          <td>${escapeHtml(f.tanggal_pelayanan)}</td>
-          <td>${escapeHtml(f.kategori_pasien)}</td>
-          <td>${escapeHtml(f.berat_badan)} / ${escapeHtml(f.tinggi_badan)}</td>
-          <td>${escapeHtml((f.diagnosis_utama || []).join("; "))}</td>
-          <td>${escapeHtml((f.diagnosis_banding || []).join("; "))}</td>
-          <td><span class="pill ${rjCls}">${escapeHtml(f.status_rujukan)}</span></td>
-          <td title="${titleAttr}"><span class="pill ${pillCls}">${escapeHtml(v.status || "VALID")}</span>${notes.length ? `<div style="font-size:10.5px;color:#64748b;margin-top:2px;">${escapeHtml(notes[0])}</div>` : ""}</td>
-        </tr>`;
-      }).join("");
     }
 
+    /* Navigation / Stepper */
+    function hasLoadedEntries() {
+      return Boolean(activeData && activeData.loaded && Array.isArray(activeData.entries) && activeData.entries.length > 0);
+    }
+
+    function getSummaryCounts() {
+      const s = (activeData && activeData.summary) || {};
+      const entries = (activeData && activeData.entries) || [];
+      const total = s.total ?? entries.length;
+      const valid = s.valid ?? entries.filter((e) => e.validation?.status === "VALID").length;
+      const warn = s.with_warnings ?? entries.filter((e) => e.validation?.status === "WARNING").length;
+      const err = s.with_errors ?? entries.filter((e) => e.validation?.status === "ERROR").length;
+      const rujuk = s.rujuk ?? entries.filter((e) => e.form_data?.status_rujukan === "Rujuk").length;
+      const tidak = s.tidak_rujuk ?? entries.filter((e) => e.form_data?.status_rujukan !== "Rujuk").length;
+      return { total, valid, warn, err, rujuk, tidak, ready: valid + warn };
+    }
+
+    function goToStep(step) {
+      const hasFile = hasLoadedEntries();
+      if (step === 2 && !hasFile) return;
+      if (step === 3 && !hasFile && !runBusy) return;
+      currentStep = step;
+
+      $("stepUpload").classList.toggle("hidden", step !== 1);
+      $("stepReview").classList.toggle("hidden", step !== 2);
+      $("stepRun").classList.toggle("hidden", step !== 3);
+
+      updateStepper();
+      if (step === 3) renderRunStep();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function updateStepper() {
+      const hasFile = hasLoadedEntries();
+      const c = getSummaryCounts();
+
+      const btn1 = $("stepBtn1");
+      const btn2 = $("stepBtn2");
+      const btn3 = $("stepBtn3");
+
+      btn2.disabled = !hasFile;
+      btn3.disabled = !hasFile && !runBusy;
+
+      [btn1, btn2, btn3].forEach((b, i) => {
+        if (currentStep === i + 1) b.setAttribute("aria-current", "step");
+        else b.removeAttribute("aria-current");
+      });
+
+      const step1Done = hasFile && currentStep > 1;
+      const step2Done = hasFile && c.err === 0 && currentStep === 3;
+      const step3Done = !runBusy && runState.total > 0 && runState.current >= runState.total && runState.fail === 0;
+
+      btn1.classList.toggle("done", step1Done);
+      btn2.classList.toggle("done", step2Done);
+      btn3.classList.toggle("done", step3Done);
+
+      $("stepNum1").textContent = step1Done ? "✓" : "1";
+      $("stepNum2").textContent = step2Done ? "✓" : "2";
+      $("stepNum3").textContent = step3Done ? "✓" : "3";
+
+      $("stepSub1").textContent = hasFile ? (activeData.file_name || "File aktif") : "Pilih file";
+      $("stepSub2").textContent = hasFile
+        ? (c.err > 0 ? `${c.ready} siap • ${c.err} perlu cek` : `${c.ready} siap`)
+        : "Belum ada data";
+
+      if (runBusy) {
+        $("stepSub3").textContent = runState.total ? `Berjalan ${runState.current}/${runState.total}` : "Memeriksa…";
+      } else if (runState.total > 0) {
+        $("stepSub3").textContent = runState.fail > 0 ? `Selesai (${runState.fail} gagal)` : "Selesai";
+      } else {
+        $("stepSub3").textContent = MODE_META[runMode].title;
+      }
+
+      $("activeFileBanner").classList.toggle("hidden", !hasFile);
+      $("activeFileBannerName").textContent = hasFile ? `${activeData.file_name || "Rekap aktif"} (${c.total} baris)` : "";
+    }
+
+    /* Modals */
+    function openModal(id) {
+      lastFocusedBeforeModal = document.activeElement;
+      const el = $(id);
+      el.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+      if (id === "icdModal") {
+        setTimeout(() => { if (!$("catalogSearch").classList.contains("hidden")) $("catalogQuery").focus(); }, 30);
+      } else if (id === "aiModal") {
+        setTimeout(() => $("btnCopyPrompt").focus(), 30);
+      }
+    }
+
+    function closeModal(id) {
+      const el = $(id);
+      if (el.classList.contains("hidden")) return;
+      el.classList.add("hidden");
+      document.body.style.overflow = "";
+      if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+        lastFocusedBeforeModal.focus();
+      }
+    }
+
+    /* Prompt AI */
+    async function loadPrompt() {
+      const d = await api("/api/prompt");
+      promptText = d.prompt || "";
+      $("promptPreview").textContent = promptText;
+    }
+
+    $("btnCopyPrompt").addEventListener("click", async () => {
+      await copyText(promptText);
+      $("btnCopyPromptLabel").textContent = "✓ Tersalin!";
+      $("copyFeedback").classList.remove("hidden");
+      showToast("Prompt AI disalin.", "ok");
+      setTimeout(() => {
+        $("btnCopyPromptLabel").textContent = "Salin Prompt";
+        $("copyFeedback").classList.add("hidden");
+      }, 2500);
+    });
+
+    /* Catalog ICD-10 */
+    const catalogInfo = $("catalogInfo");
+    const syncCatalog = $("syncCatalog");
+    const query = $("catalogQuery");
+    const verify = $("btnVerifyIcd");
+    const report = $("icdReport");
+
+    function findIcd(value) {
+      const q = (value || "").trim().toLowerCase();
+      return q ? catalog.filter((x) => x.code.toLowerCase().startsWith(q) || x.name.toLowerCase().includes(q)) : [];
+    }
+
+    function renderCatalogHits() {
+      const box = $("catalogHits");
+      const raw = query.value.trim();
+      box.innerHTML = "";
+      if (!raw) {
+        const hint = document.createElement("div");
+        hint.className = "catalog-empty";
+        hint.textContent = "Ketik kode atau nama ICD-10 untuk mencari.";
+        box.append(hint);
+        return;
+      }
+      const hits = findIcd(raw);
+      if (!hits.length) {
+        const empty = document.createElement("div");
+        empty.className = "catalog-empty";
+        empty.textContent = `Tidak ada hasil untuk "${raw}".`;
+        box.append(empty);
+        return;
+      }
+      const meta = document.createElement("div");
+      meta.className = "catalog-hit-meta tabular";
+      meta.textContent = hits.length + " hasil" + (hits.length > 30 ? " (30 pertama)" : "");
+      box.append(meta);
+      for (const item of hits.slice(0, 30)) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "catalog-hit";
+        row.dataset.copyIcd = item.name;
+        row.innerHTML = `
+          <span class="catalog-hit-main">
+            <span class="catalog-code">${escapeHtml(item.code)}</span>
+            <span>${escapeHtml(item.name)}</span>
+          </span>
+          <span class="catalog-copy-hint">Salin</span>`;
+        box.append(row);
+      }
+    }
+
+    query.addEventListener("input", renderCatalogHits);
+    $("catalogHits").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-copy-icd]");
+      if (!btn) return;
+      const name = btn.dataset.copyIcd;
+      await copyText(name);
+      const hint = btn.querySelector(".catalog-copy-hint");
+      if (hint) {
+        hint.textContent = "Tersalin!";
+        setTimeout(() => { hint.textContent = "Salin"; }, 1400);
+      }
+      showToast(`Tersalin: ${name}`, "ok");
+    });
+
+    async function loadCatalog() {
+      const data = await api("/api/icd-catalog");
+      catalog = data.items || [];
+      $("catalogPath").textContent = (data.bundled ? "data/" : "work/") + "icd10_portal.csv";
+      const source = data.bundled ? "Daftar bawaan" : "Diperbarui " + new Date(data.updated * 1000).toLocaleString("id-ID");
+      catalogInfo.textContent = catalog.length
+        ? catalog.length.toLocaleString("id-ID") + " entri • " + source
+        : "Daftar tidak ditemukan. Login lalu perbarui daftar.";
+      $("downloadCatalog").classList.toggle("hidden", !catalog.length);
+      $("downloadCatalogAi").classList.toggle("hidden", !catalog.length);
+      $("catalogSearch").classList.toggle("hidden", !catalog.length);
+      renderCatalogHits();
+    }
+
+    syncCatalog.addEventListener("click", async () => {
+      syncBusy = true;
+      updateSessionButtons();
+      catalogInfo.textContent = "Memperbarui daftar dari portal…";
+      try {
+        await api("/api/icd-catalog/sync", { method: "POST" });
+        await loadCatalog();
+        lastIcdReport = null;
+        report.classList.add("hidden");
+        const fresh = await api("/api/entries");
+        if (fresh.loaded) {
+          activeData = fresh;
+          renderEntries(fresh);
+        }
+        showToast("Kamus ICD-10 diperbarui.", "ok");
+      } catch (e) {
+        catalogInfo.textContent = e.message;
+        showToast(e.message, "err");
+      } finally {
+        syncBusy = false;
+        updateSessionButtons();
+      }
+    });
+
+    /* Upload */
     async function handleFile(file) {
       if (!file) return;
-      const errEl = document.getElementById("uploadError");
+      const errEl = $("uploadError");
       errEl.classList.add("hidden");
       try {
         const res = await fetch("/api/upload", {
@@ -542,220 +1891,427 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Gagal upload");
-        document.getElementById("icdReport").classList.add("hidden");
+
+        const missingCols = data.missing_required_columns || [];
+        if (!data.entries || !data.entries.length) {
+          if (missingCols.length) {
+            errEl.textContent = "Kolom wajib belum ditemukan: " + missingCols.join(", ");
+            errEl.classList.remove("hidden");
+          } else {
+            errEl.textContent = "File tidak berisi baris data.";
+            errEl.classList.remove("hidden");
+          }
+          return;
+        }
+
+        activeData = data;
+        statusFilter = "ALL";
+        expandedRows.clear();
+        lastIcdReport = null;
+        report.classList.add("hidden");
         renderEntries(data);
-        if (data.missing_required_columns && data.missing_required_columns.length) {
-          errEl.textContent = "Kolom wajib belum ditemukan: " + data.missing_required_columns.join(", ");
-          errEl.classList.remove("hidden");
+        goToStep(2);
+
+        if (catalog.length > 0 && !runBusy && !sessionBusy) {
+          await runVerifyIcd({ silentToast: true });
         }
       } catch (e) {
         errEl.textContent = e.message;
         errEl.classList.remove("hidden");
-      }
-    }
-
-    const dz = document.getElementById("dropzone");
-    const fi = document.getElementById("fileInput");
-    dz.addEventListener("click", () => fi.click());
-    fi.addEventListener("change", () => handleFile(fi.files[0]));
-    dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("drag"); });
-    dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
-    dz.addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("drag"); handleFile(e.dataTransfer.files[0]); });
-
-    const catalogInfo = document.getElementById("catalogInfo");
-    const syncCatalog = document.getElementById("syncCatalog");
-    const query = document.getElementById("catalogQuery");
-    const verify = document.getElementById("btnVerifyIcd");
-    const report = document.getElementById("icdReport");
-    let catalog = [];
-
-    function findIcd(value) {
-      const q = value.trim().toLowerCase();
-      return q ? catalog.filter(x => x.code.toLowerCase().startsWith(q) || x.name.toLowerCase().includes(q)) : [];
-    }
-
-    query.addEventListener("input", () => {
-      const hits = findIcd(query.value);
-      const box = document.getElementById("catalogHits");
-      box.textContent = query.value.trim() ? hits.length + " hasil" + (hits.length > 30 ? " (30 pertama)" : "") : "";
-      for (const item of hits.slice(0, 30)) {
-        const row = document.createElement("div");
-        row.className = "icd-item";
-        row.textContent = item.code + " — " + item.name;
-        box.append(row);
-      }
-    });
-
-    async function loadCatalog() {
-      const data = await api("/api/icd-catalog");
-      catalog = data.items;
-      document.getElementById("catalogPath").textContent = (data.bundled ? "data/" : "work/") + "icd10_portal.csv";
-      const source = data.bundled ? "Daftar bawaan" : "Diperbarui " + new Date(data.updated * 1000).toLocaleString("id-ID");
-      catalogInfo.textContent = catalog.length
-        ? catalog.length.toLocaleString("id-ID") + " entri • " + source
-        : "Daftar tidak ditemukan. Login lalu perbarui daftar.";
-      document.getElementById("downloadCatalog").classList.toggle("hidden", !catalog.length);
-      document.getElementById("catalogSearch").classList.toggle("hidden", !catalog.length);
-      query.dispatchEvent(new Event("input"));
-    }
-
-    syncCatalog.addEventListener("click", async () => {
-      syncCatalog.disabled = true;
-      updateSessionButtons();
-      catalogInfo.textContent = "Mengambil daftar dari portal. Proses bisa memakan waktu beberapa menit…";
-      try {
-        await api("/api/icd-catalog/sync", {method: "POST"});
-        await loadCatalog();
-        report.classList.add("hidden");
-        renderEntries(await api("/api/entries"));
-      } catch (e) {
-        catalogInfo.textContent = e.message;
       } finally {
-        syncCatalog.disabled = false;
-        updateSessionButtons();
+        $("fileInput").value = "";
+      }
+    }
+
+    const dz = $("dropzone");
+    const fi = $("fileInput");
+    dz.addEventListener("click", () => fi.click());
+    dz.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fi.click();
       }
     });
+    fi.addEventListener("change", () => handleFile(fi.files[0]));
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("drag");
+      handleFile(e.dataTransfer.files[0]);
+    });
+
+    /* Review & Entries Table */
+    function renderEntries(data) {
+      if (!data || !data.loaded) {
+        activeData = null;
+        updateStepper();
+        return;
+      }
+      activeData = data;
+      const c = getSummaryCounts();
+
+      $("activeFileName").textContent = data.file_name || "Rekap aktif";
+      $("statTotal").textContent = c.total;
+      $("statValid").textContent = c.valid;
+      $("statWarn").textContent = c.warn;
+      $("statErr").textContent = c.err;
+      $("statRujuk").textContent = c.rujuk;
+      $("statTidakRujuk").textContent = c.tidak;
+
+      $("reviewReadyText").textContent = c.err > 0
+        ? `${c.ready} baris siap • ${c.err} error dilewati`
+        : `${c.ready} baris siap dijalankan`;
+
+      const warnBanner = $("reviewWarningBanner");
+      if (data.missing_required_columns && data.missing_required_columns.length) {
+        warnBanner.textContent = "Kolom wajib belum ditemukan: " + data.missing_required_columns.join(", ");
+        warnBanner.classList.remove("hidden");
+      } else {
+        warnBanner.classList.add("hidden");
+      }
+
+      document.querySelectorAll(".filter-chip").forEach((chip) => {
+        chip.classList.toggle("active", chip.dataset.filter === statusFilter);
+      });
+
+      const entries = data.entries || [];
+      const filtered = statusFilter === "ALL"
+        ? entries
+        : entries.filter((e) => (e.validation?.status || "VALID") === statusFilter);
+
+      const body = $("entriesBody");
+      if (!filtered.length) {
+        body.innerHTML = `<tr><td colspan="8" class="table-empty">Tidak ada baris dengan status ini.</td></tr>`;
+      } else {
+        body.innerHTML = filtered.map((e) => {
+          const f = e.form_data || {};
+          const v = e.validation || {};
+          const st = v.status || "VALID";
+          const statusCls = st === "ERROR" ? "pill-err" : (st === "WARNING" ? "pill-warn" : "pill-ok");
+          const statusTxt = st === "ERROR" ? "Error" : (st === "WARNING" ? "Catatan" : "Siap");
+          const rjCls = f.status_rujukan === "Rujuk" ? "pill-err" : "pill-ok";
+          const notes = [...(v.errors || []), ...(v.warnings || []), ...(v.auto_fixes || [])];
+          const ridKey = String(e.row_id);
+          const isExp = expandedRows.has(ridKey);
+
+          let noteHtml = "";
+          if (notes.length) {
+            if (isExp) {
+              noteHtml = `<ul class="notes-expanded">${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>`
+                + `<button type="button" class="note-more-btn" data-toggle-note="${escapeHtml(ridKey)}">Tutup</button>`;
+            } else {
+              noteHtml = `<div class="note-inline">${escapeHtml(notes[0])}${
+                notes.length > 1
+                  ? `<button type="button" class="note-more-btn" data-toggle-note="${escapeHtml(ridKey)}">+${notes.length - 1}</button>`
+                  : ""
+              }</div>`;
+            }
+          }
+
+          return `<tr>
+            <td class="tabular"><strong>${escapeHtml(e.row_id)}</strong></td>
+            <td>
+              <div class="cell-patient">
+                <strong>${escapeHtml(f.inisial_pasien)}</strong>
+                <span class="cell-sub tabular">RM ${escapeHtml(f.no_rekam_medis)} • ${escapeHtml(f.kategori_pasien)}</span>
+              </div>
+            </td>
+            <td class="tabular">${escapeHtml(f.tanggal_pelayanan)}</td>
+            <td class="tabular">${escapeHtml(f.berat_badan)} / ${escapeHtml(f.tinggi_badan)}</td>
+            <td>${escapeHtml((f.diagnosis_utama || []).join("; "))}</td>
+            <td>${escapeHtml((f.diagnosis_banding || []).join("; "))}</td>
+            <td><span class="pill ${rjCls}">${escapeHtml(f.status_rujukan)}</span></td>
+            <td><span class="pill ${statusCls}">${statusTxt}</span>${noteHtml}</td>
+          </tr>`;
+        }).join("");
+      }
+
+      updateStepper();
+      if (currentStep === 3) renderRunContext();
+    }
 
     function reviewRow(result, loc) {
       const row = document.createElement("div");
-      row.className = "icd-item";
-      const label = document.createElement("span");
-      label.textContent = "#" + loc.row_id + " • Diagnosis " + loc.label + " — " + result.original;
-      row.append(label);
+      row.className = "icd-fix-row";
+
+      const origin = document.createElement("div");
+      origin.className = "icd-fix-origin";
+      const labelTxt = loc.label === "utama" ? "Utama" : "Banding";
+      origin.innerHTML = `
+        <div class="icd-fix-tags">
+          <span class="pill pill-neutral tabular">#${escapeHtml(loc.row_id)}</span>
+          <span class="pill pill-warn">${escapeHtml(labelTxt)}</span>
+        </div>
+        <span class="icd-fix-term">${escapeHtml(result.original)}</span>`;
+      row.append(origin);
+
       if (result.status === "AMBIGUOUS") {
-        row.append("Beberapa kode memiliki nama ini. Periksa langsung di portal.");
+        const note = document.createElement("div");
+        note.style.cssText = "grid-column: span 2; font-size: 12.5px; color: var(--muted);";
+        note.textContent = "Beberapa kode memiliki nama ini. Periksa langsung di portal.";
+        row.append(note);
         return row;
       }
+
+      const controls = document.createElement("div");
+      controls.className = "icd-fix-controls";
+
       const select = document.createElement("select");
       select.setAttribute("aria-label", "Pilihan untuk " + result.original);
+
       const apply = document.createElement("button");
-      apply.textContent = "Terapkan ke #" + loc.row_id;
+      apply.type = "button";
+      apply.className = "primary btn-sm";
+      apply.textContent = "Terapkan";
+
       function showChoices(items) {
-        select.replaceChildren(new Option(items.length ? "Pilih setelah meninjau" : "Tidak ada hasil. Tinjau sumber.", ""));
-        for (const item of items.slice(0, 30)) select.add(new Option(item.code + " — " + item.name, item.name));
+        select.replaceChildren(
+          new Option(items.length ? "Pilih setelah meninjau" : "Tidak ada hasil. Tinjau sumber.", "")
+        );
+        for (const item of items.slice(0, 30)) {
+          select.add(new Option(item.code + " — " + item.name, item.name));
+        }
         apply.disabled = true;
       }
-      showChoices(result.suggestions);
+      showChoices(result.suggestions || []);
+
       if (catalog.length) {
         const search = document.createElement("input");
         search.type = "text";
         search.placeholder = "Cari kode atau nama";
-        search.addEventListener("input", () => showChoices(search.value.trim() ? findIcd(search.value) : result.suggestions));
-        row.append(search);
+        search.setAttribute("aria-label", "Cari pengganti untuk " + result.original);
+        search.addEventListener("input", () => {
+          showChoices(search.value.trim() ? findIcd(search.value) : (result.suggestions || []));
+        });
+        controls.append(search);
       }
+
       select.onchange = () => { apply.disabled = !select.value; };
       apply.onclick = async () => {
         apply.disabled = true;
         try {
           await api("/api/apply-icd-fix", {
-            method: "POST", headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({original: result.original, replacement: select.value, row_id: loc.row_id, field: loc.field})
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              original: result.original,
+              replacement: select.value,
+              row_id: loc.row_id,
+              field: loc.field,
+            }),
           });
-          verify.click();
+          await runVerifyIcd({ silentToast: true });
+          showToast(`Baris #${loc.row_id} diperbarui.`, "ok");
         } catch (e) {
-          alert(e.message);
-          apply.disabled = false;
+          showToast(e.message, "err");
+          apply.disabled = !select.value;
         }
       };
-      row.append(select, apply);
+
+      controls.append(select);
+      row.append(controls, apply);
       return row;
     }
 
-    verify.addEventListener("click", async () => {
-      verify.disabled = true;
+    function renderIcdReport(d) {
+      if (!d) {
+        report.classList.add("hidden");
+        return;
+      }
+      const s = d.summary || {};
+      const srcLabel = d.source === "catalog" ? "Daftar lokal" : "API portal";
+      const autoList = (d.results || []).filter((r) => r.status === "AUTO_MATCHED");
+      const reviewItems = (d.results || []).filter((r) => r.status !== "EXACT" && r.status !== "AUTO_MATCHED");
+
       report.classList.remove("hidden");
-      report.textContent = "Memeriksa diagnosis utama dan banding…";
-      try {
-        const d = await api("/api/verify-icd", {method: "POST"});
-        const s = d.summary;
-        report.textContent = (d.source === "catalog" ? "Daftar lokal" : "API portal") +
-          " • " + s.exact + " cocok persis • " + s.auto_matched + " koreksi ejaan US→UK • " + s.not_found + " perlu ditinjau";
-        for (const r of d.results) {
-          if (r.status === "EXACT") continue;
-          if (r.status === "AUTO_MATCHED") {
-            const row = document.createElement("div");
-            row.className = "icd-item";
-            row.textContent = r.original + " → " + r.matched + " (" + r.code + ")";
-            report.append(row);
-          } else {
-            for (const loc of r.locations) report.append(reviewRow(r, loc));
+      report.innerHTML = "";
+
+      const summaryParts = [`${srcLabel}`, `${s.exact ?? 0} cocok`];
+      if (s.auto_matched) summaryParts.push(`${s.auto_matched} ejaan US→UK disesuaikan`);
+
+      const head = document.createElement("div");
+      head.className = "icd-panel-head";
+
+      if (!s.not_found) {
+        report.className = "icd-panel ok";
+        head.innerHTML = `<span><strong>✓ Semua diagnosis cocok dengan portal</strong><span class="icd-panel-summary tabular">(${escapeHtml(summaryParts.join(" • "))})</span></span>`;
+        report.append(head);
+      } else {
+        report.className = "icd-panel warn";
+        head.innerHTML = `<span><strong>${escapeHtml(s.not_found)} diagnosis perlu ditinjau</strong><span class="icd-panel-summary tabular">(${escapeHtml(summaryParts.join(" • "))})</span></span>`;
+        report.append(head);
+
+        const list = document.createElement("div");
+        list.className = "icd-fix-list";
+        for (const r of reviewItems) {
+          for (const loc of r.locations || []) {
+            list.append(reviewRow(r, loc));
           }
         }
-        renderEntries(await api("/api/entries"));
-      } catch (e) {
-        report.textContent = e.message;
-      } finally {
-        verify.disabled = false;
+        report.append(list);
       }
+
+      if (autoList.length) {
+        const det = document.createElement("details");
+        det.className = "icd-auto-details";
+        const sum = document.createElement("summary");
+        sum.textContent = `Lihat koreksi ejaan (${autoList.length})`;
+        det.append(sum);
+        const box = document.createElement("div");
+        box.className = "icd-auto-list";
+        box.innerHTML = autoList
+          .map((r) => `${escapeHtml(r.original)} → <strong>${escapeHtml(r.matched)}</strong> <span class="cell-sub">(${escapeHtml(r.code)})</span>`)
+          .join("<br>");
+        det.append(box);
+        report.append(det);
+      }
+    }
+
+    async function runVerifyIcd({ silentToast = false } = {}) {
+      if (verifyBusy) return;
+      verifyBusy = true;
+      updateSessionButtons();
+      report.className = "icd-panel";
+      report.classList.remove("hidden");
+      report.innerHTML = `<div class="icd-panel-head"><span>Memeriksa diagnosis utama dan banding…</span></div>`;
+      try {
+        const d = await api("/api/verify-icd", { method: "POST" });
+        lastIcdReport = d;
+        renderIcdReport(d);
+        const fresh = await api("/api/entries");
+        if (fresh.loaded) renderEntries(fresh);
+        if (!silentToast) {
+          showToast(
+            d.summary?.not_found ? `${d.summary.not_found} diagnosis perlu ditinjau.` : "Semua diagnosis cocok.",
+            d.summary?.not_found ? "warn" : "ok"
+          );
+        }
+      } catch (e) {
+        report.className = "icd-panel err";
+        report.innerHTML = `<div class="icd-panel-head"><span>${escapeHtml(e.message)}</span></div>`;
+      } finally {
+        verifyBusy = false;
+        updateSessionButtons();
+      }
+    }
+
+    verify.addEventListener("click", () => runVerifyIcd());
+
+    document.querySelectorAll(".filter-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        statusFilter = chip.dataset.filter;
+        if (activeData) renderEntries(activeData);
+      });
     });
 
-    const login = document.getElementById("btnLogin");
-    const checkSession = document.getElementById("btnCheckSession");
-    const logout = document.getElementById("btnLogout");
-    const badge = document.getElementById("sessionBadge");
-    const sessionMsg = document.getElementById("sessionMsg");
-    let sessionBusy = false;
-    let runBusy = false;
+    $("entriesBody").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-toggle-note]");
+      if (!btn) return;
+      const key = btn.dataset.toggleNote;
+      if (expandedRows.has(key)) expandedRows.delete(key);
+      else expandedRows.add(key);
+      if (activeData) renderEntries(activeData);
+    });
+
+    /* Session */
+    const btnLogin = $("btnLogin");
+    const btnLoginGate = $("btnLoginGate");
+    const btnCheckSession = $("btnCheckSession");
+    const btnCheckSessionGate = $("btnCheckSessionGate");
+    const btnLogout = $("btnLogout");
+    const badge = $("sessionBadge");
+    const badgeText = $("sessionBadgeText");
+    const sessionMsgWrap = $("sessionMsgWrap");
+    const sessionMsg = $("sessionMsg");
+    const runLoginGate = $("runLoginGate");
 
     function updateSessionButtons() {
-      login.disabled = checkSession.disabled = logout.disabled = sessionBusy || runBusy || syncCatalog.disabled;
-      const restartBtn = document.getElementById("btnUpdateRestart");
+      const accountDisabled = sessionBusy || runBusy || syncBusy;
+      btnLogin.disabled = btnLoginGate.disabled = btnCheckSession.disabled = btnCheckSessionGate.disabled = btnLogout.disabled = accountDisabled;
+      syncCatalog.disabled = syncBusy || sessionBusy || runBusy;
+      verify.disabled = verifyBusy || sessionBusy || runBusy || syncBusy;
+      const restartBtn = $("btnUpdateRestart");
       if (restartBtn) restartBtn.disabled = sessionBusy || runBusy;
-      const installBtn = document.getElementById("btnUpdateInstall");
+      const installBtn = $("btnUpdateInstall");
       if (installBtn) installBtn.disabled = sessionBusy || runBusy;
+    }
+
+    function renderSessionUi(d, force = false) {
+      sessionState = { ...sessionState, ...d };
+      sessionBusy = Boolean(d.logging_in || d.checking);
+
+      btnLogin.classList.toggle("hidden", Boolean(d.logged_in));
+      btnCheckSession.classList.toggle("hidden", !d.logged_in && !d.has_profile);
+      btnCheckSessionGate.classList.toggle("hidden", !d.has_profile);
+      btnLogout.classList.toggle("hidden", !d.logged_in && !d.has_profile);
+
+      runLoginGate.classList.toggle("hidden", Boolean(d.logged_in) || sessionBusy);
+
+      sessionMsgWrap.classList.add("hidden");
+      if (sessionBusy) {
+        badge.className = "session-badge busy";
+        badgeText.textContent = d.logging_in ? "Menunggu login…" : "Memeriksa…";
+        sessionMsg.className = "strip strip-warn";
+        sessionMsg.textContent = d.logging_in ? "Selesaikan login di jendela browser yang terbuka." : "Memeriksa sesi portal…";
+        sessionMsgWrap.classList.remove("hidden");
+      } else if (d.logged_in) {
+        badge.className = "session-badge ok";
+        badgeText.textContent = d.fullname || "Terhubung ke Kemenkes";
+      } else {
+        badge.className = "session-badge warn";
+        badgeText.textContent = d.has_profile && !force && !d.error ? "Sesi belum diperiksa" : "Belum Login";
+        if (d.error) {
+          sessionMsg.className = "strip strip-warn";
+          sessionMsg.textContent = d.error;
+          sessionMsgWrap.classList.remove("hidden");
+        }
+      }
+      updateSessionButtons();
     }
 
     async function refreshSession(force = false) {
       sessionBusy = true;
       updateSessionButtons();
-      if (force) badge.textContent = "Memeriksa...";
+      if (force) {
+        badge.className = "session-badge busy";
+        badgeText.textContent = "Memeriksa…";
+      }
       try {
         const d = await api(`/api/session${force ? "?refresh=1" : ""}`);
-        sessionBusy = d.logging_in || d.checking;
-        logout.classList.toggle("hidden", !d.logged_in && !d.has_profile);
-        sessionMsg.classList.add("hidden");
-        if (sessionBusy) {
-          badge.className = "badge warn";
-          badge.textContent = d.logging_in ? "Menunggu login di browser..." : "Memeriksa...";
-          sessionMsg.textContent = d.logging_in ? "Selesaikan login di jendela browser yang terbuka." : "Memeriksa sesi portal...";
-          sessionMsg.className = "alert alert-warn";
+        renderSessionUi(d, force);
+        if (d.logging_in || d.checking) {
           setTimeout(() => refreshSession(), 2000);
-        } else if (d.logged_in) {
-          badge.className = "badge ok";
-          badge.textContent = d.fullname ? `Terhubung: ${d.fullname}` : "Terhubung ke Kemenkes";
-          sessionMsg.textContent = badge.textContent;
-          sessionMsg.className = "alert alert-ok";
-        } else {
-          badge.className = "badge warn";
-          badge.textContent = d.has_profile && !force && !d.error ? "Sesi belum diperiksa" : "Belum Login";
-          if (d.error) {
-            sessionMsg.textContent = d.error;
-            sessionMsg.className = "alert alert-warn";
-          }
         }
       } catch (e) {
         sessionBusy = false;
-        badge.className = "badge warn";
-        badge.textContent = "Status login belum diketahui";
+        badge.className = "session-badge warn";
+        badgeText.textContent = "Status belum diketahui";
+        sessionMsg.className = "strip strip-err";
         sessionMsg.textContent = e.message;
-        sessionMsg.className = "alert alert-err";
-      } finally {
+        sessionMsgWrap.classList.remove("hidden");
         updateSessionButtons();
       }
     }
 
-    checkSession.addEventListener("click", () => refreshSession(true));
-    login.addEventListener("click", async () => {
+    async function startLogin() {
       try {
         await api("/api/login", { method: "POST" });
         await refreshSession();
-      } catch (e) { alert(e.message); }
-    });
+      } catch (e) {
+        showToast(e.message, "err");
+      }
+    }
+
+    btnLogin.addEventListener("click", startLogin);
+    btnLoginGate.addEventListener("click", startLogin);
+    btnCheckSession.addEventListener("click", () => refreshSession(true));
+    btnCheckSessionGate.addEventListener("click", () => refreshSession(true));
 
     // Clear the old workbook, gallery and form selections in every open tab.
     const accountChannel = "BroadcastChannel" in window ? new BroadcastChannel("ukp-account") : null;
     accountChannel?.addEventListener("message", () => location.reload());
-    logout.addEventListener("click", async () => {
+    btnLogout.addEventListener("click", async () => {
       if (!confirm("Logout dari aplikasi ini? Sesi browser aplikasi akan dihapus. Rekap aktif dan status lokal akan diarsipkan. Setelah itu, login dengan akun lain dan unggah rekap baru.")) return;
       sessionBusy = true;
       updateSessionButtons();
@@ -766,56 +2322,121 @@
       } catch (e) {
         sessionBusy = false;
         updateSessionButtons();
+        sessionMsg.className = "strip strip-err";
         sessionMsg.textContent = e.message;
-        sessionMsg.className = "alert alert-err";
+        sessionMsgWrap.classList.remove("hidden");
       }
     });
 
-    document.querySelectorAll(".mode-card").forEach(card => {
+    /* Run Step */
+    function renderRunContext() {
+      if (!hasLoadedEntries()) {
+        $("runContextText").textContent = "—";
+        return;
+      }
+      const c = getSummaryCounts();
+      const parts = [escapeHtml(activeData.file_name || "Rekap aktif"), `${c.ready} baris siap`];
+      if (c.err > 0) parts.push(`${c.err} error dilewati`);
+      $("runContextText").innerHTML = parts.join(" • ");
+    }
+
+    function renderRunStep() {
+      renderRunContext();
+      document.querySelectorAll(".mode-card").forEach((card) => {
+        const active = card.dataset.mode === runMode;
+        card.classList.toggle("active", active);
+        card.querySelector("input").checked = active;
+      });
+      $("btnStartRunLabel").textContent = MODE_META[runMode].cta;
+      $("btnStartRun").disabled = runBusy;
+      $("btnCheckVisits").disabled = runBusy;
+      $("btnStopRun").classList.toggle("hidden", !runBusy);
+      $("btnStopRun").disabled = !runBusy;
+      $("btnDownloadCsv").classList.toggle("hidden", !runState.has_status_csv || runBusy);
+      runLoginGate.classList.toggle("hidden", Boolean(sessionState.logged_in) || sessionBusy);
+      updateStepper();
+    }
+
+    document.querySelectorAll(".mode-card").forEach((card) => {
       card.addEventListener("click", () => {
-        document.querySelectorAll(".mode-card").forEach(c => c.classList.remove("active"));
-        card.classList.add("active");
-        card.querySelector("input").checked = true;
+        runMode = card.dataset.mode;
+        renderRunStep();
       });
     });
 
     async function pollRunStatus() {
       const d = await api("/api/run/status");
-      runBusy = d.running;
+      runState = d;
+      runBusy = Boolean(d.running);
       updateSessionButtons();
-      if (d.running && !pollTimer) pollTimer = setInterval(pollRunStatus, 1200);
-      const pct = d.total ? Math.round((d.current / d.total) * 100) : 0;
-      document.getElementById("progressFill").style.width = `${pct}%`;
-      const lastMessage = (d.logs || []).at(-1);
-      document.getElementById("progressText").textContent = d.total
-        ? `${d.running ? "Berjalan" : "Selesai"} (${d.mode}): ${d.current}/${d.total} • OK=${d.ok} • Gagal=${d.fail}`
-        : (lastMessage || (d.running ? "Menyiapkan pemeriksaan…" : "Belum ada proses berjalan."));
-      document.getElementById("btnCheckVisits").disabled = d.running;
-      document.getElementById("logBox").textContent = (d.logs || []).join("\n") || "Log aktivitas akan tampil di sini...";
-      document.getElementById("logBox").scrollTop = document.getElementById("logBox").scrollHeight;
-      document.getElementById("btnStartRun").disabled = d.running;
-      document.getElementById("btnStopRun").disabled = !d.running;
-      document.getElementById("btnDownloadCsv").classList.toggle("hidden", !d.has_status_csv);
 
-      const gal = document.getElementById("gallery");
-      gal.innerHTML = (d.screenshots || []).map(name => `
-        <a class="shot-card" href="/api/screenshots/${encodeURIComponent(name)}" target="_blank">
+      if (d.running && !pollTimer) {
+        pollTimer = setInterval(pollRunStatus, 1200);
+      }
+
+      const hasOutput = Boolean(
+        d.running ||
+        d.total > 0 ||
+        (d.logs && d.logs.length > 0) ||
+        (d.screenshots && d.screenshots.length > 0)
+      );
+      $("runOutput").classList.toggle("hidden", !hasOutput);
+
+      const pct = d.total ? Math.round((d.current / d.total) * 100) : (hasOutput && !d.running ? 100 : 0);
+      $("progressFill").style.width = `${pct}%`;
+
+      const pill = $("runStatePill");
+      if (d.running) {
+        pill.className = "pill pill-warn";
+        pill.textContent = "Berjalan";
+      } else if (d.fail > 0) {
+        pill.className = "pill pill-err";
+        pill.textContent = "Selesai (ada gagal)";
+      } else {
+        pill.className = "pill pill-ok";
+        pill.textContent = "Selesai";
+      }
+
+      const lastMessage = (d.logs || []).at(-1);
+      $("progressText").textContent = d.total
+        ? `${d.running ? "Berjalan" : "Selesai"} (${MODE_META[d.mode]?.title || d.mode}): ${d.current}/${d.total}`
+        : (lastMessage || (d.running ? "Menyiapkan pemeriksaan…" : "Belum ada proses berjalan."));
+      $("runStatsInline").textContent = d.total ? `OK: ${d.ok} • Gagal: ${d.fail}` : "";
+
+      if (d.running || d.mode === "check" || d.fail > 0) {
+        $("logDetails").open = true;
+      }
+
+      const logBox = $("logBox");
+      logBox.textContent = (d.logs || []).join("\n");
+      logBox.scrollTop = logBox.scrollHeight;
+
+      const gal = $("gallery");
+      gal.innerHTML = (d.screenshots || []).map((name) => `
+        <a class="shot-card" href="/api/screenshots/${encodeURIComponent(name)}" target="_blank" rel="noopener">
           <img src="/api/screenshots/${encodeURIComponent(name)}" alt="${escapeHtml(name)}" />
           <div>${escapeHtml(name)}</div>
         </a>`).join("");
+
+      $("btnCheckVisits").disabled = runBusy;
+      $("btnStartRun").disabled = runBusy;
+      $("btnStopRun").classList.toggle("hidden", !runBusy);
+      $("btnStopRun").disabled = !runBusy;
+      $("btnDownloadCsv").classList.toggle("hidden", !d.has_status_csv || runBusy);
+
+      updateStepper();
 
       if (!d.running && pollTimer) {
         clearInterval(pollTimer);
         pollTimer = null;
       }
+      return d;
     }
 
-    document.getElementById("btnCheckVisits").addEventListener("click", () => startRun("check"));
-    document.getElementById("btnStartRun").addEventListener("click", () =>
-      startRun(document.querySelector("input[name='execMode']:checked").value));
-
     async function startRun(mode) {
-      const rows = document.getElementById("rowFilter").value.trim();
+      const errEl = $("runError");
+      errEl.classList.add("hidden");
+      const rows = $("rowFilter").value.trim();
       if (mode === "submit" && !confirm(`Kirim data final ke portal Kemenkes untuk ${rows ? "baris " + rows : "semua baris yang memenuhi syarat"}? Aplikasi akan mengeklik Kirim Data lalu Tambah secara otomatis untuk setiap baris. Pastikan data sudah Anda periksa.`)) {
         return;
       }
@@ -825,19 +2446,61 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ mode, rows }),
         });
+        $("logDetails").open = true;
         if (!pollTimer) pollTimer = setInterval(pollRunStatus, 1200);
-        pollRunStatus();
+        await pollRunStatus();
       } catch (e) {
-        alert(e.message);
+        errEl.textContent = e.message;
+        errEl.classList.remove("hidden");
+        if (String(e.message).toLowerCase().includes("filter")) {
+          $("advancedRunOpts").open = true;
+        }
+        showToast(e.message, "err");
       }
     }
 
-    document.getElementById("btnStopRun").addEventListener("click", () => api("/api/stop", { method: "POST" }));
+    $("btnCheckVisits").addEventListener("click", () => startRun("check"));
+    $("btnStartRun").addEventListener("click", () => {
+      const checked = document.querySelector("input[name='execMode']:checked");
+      startRun(checked ? checked.value : runMode);
+    });
+    $("btnStopRun").addEventListener("click", () => api("/api/stop", { method: "POST" }));
 
-    const updateBanner = document.getElementById("updateBanner");
-    const appVersionEl = document.getElementById("appVersion");
-    const btnCheckUpdate = document.getElementById("btnCheckUpdate");
-    const updateCheckNote = document.getElementById("updateCheckNote");
+    /* Wire Step & Modal Controls */
+    $("btnOpenAiModal").addEventListener("click", () => openModal("aiModal"));
+    $("btnShortcutAi").addEventListener("click", () => openModal("aiModal"));
+    $("btnOpenIcdModal").addEventListener("click", () => openModal("icdModal"));
+
+    document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+    });
+    document.querySelectorAll(".modal-backdrop").forEach((bd) => {
+      bd.addEventListener("click", (e) => {
+        if (e.target === bd) closeModal(bd.id);
+      });
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeModal("aiModal");
+        closeModal("icdModal");
+      }
+    });
+
+    $("stepBtn1").addEventListener("click", () => goToStep(1));
+    $("stepBtn2").addEventListener("click", () => goToStep(2));
+    $("stepBtn3").addEventListener("click", () => goToStep(3));
+    $("btnBackToReview").addEventListener("click", () => goToStep(2));
+    $("btnChangeFile").addEventListener("click", () => goToStep(1));
+    $("btnBackUpload").addEventListener("click", () => goToStep(1));
+    $("btnNextToRun").addEventListener("click", () => goToStep(3));
+    $("btnNextToRunFoot").addEventListener("click", () => goToStep(3));
+    $("btnBackReview").addEventListener("click", () => goToStep(2));
+
+    /* Updater */
+    const updateBanner = $("updateBanner");
+    const appVersionEl = $("appVersion");
+    const btnCheckUpdate = $("btnCheckUpdate");
+    const updateCheckNote = $("updateCheckNote");
     let updatePollTimer = null;
     let updateBannerDismissed = null;
     let manualUpdateCheck = false;
@@ -850,15 +2513,15 @@
 
     function renderNotesList(notes) {
       if (!Array.isArray(notes) || !notes.length) return "";
-      return `<ul>${notes.map(n => `<li>${escapeHtml(n)}</li>`).join("")}</ul>`;
+      return `<ul>${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>`;
     }
 
     async function waitForRestart(targetVersion) {
-      updateBanner.className = "alert alert-ok update-banner";
+      updateBanner.className = "strip strip-ok update-banner";
       updateBanner.classList.remove("hidden");
       updateBanner.textContent = `Memulai ulang aplikasi ke v${targetVersion}...`;
       const deadline = Date.now() + 25000;
-      await new Promise(r => setTimeout(r, 900));
+      await new Promise((r) => setTimeout(r, 900));
       while (Date.now() < deadline) {
         try {
           const res = await fetch("/api/update/status", { cache: "no-store" });
@@ -872,7 +2535,7 @@
         } catch {
           // Server is restarting; keep polling.
         }
-        await new Promise(r => setTimeout(r, 600));
+        await new Promise((r) => setTimeout(r, 600));
       }
       updateBanner.textContent = "Aplikasi sedang dimulai ulang. Muat ulang halaman ini secara manual jika belum berubah.";
     }
@@ -901,17 +2564,17 @@
       }
 
       if (d.state === "staged" && d.staged_version && updateBannerDismissed !== d.staged_version) {
-        updateBanner.className = "alert alert-ok update-banner";
+        updateBanner.className = "strip strip-ok update-banner";
         updateBanner.innerHTML =
           `<strong>Pembaruan v${escapeHtml(d.staged_version)} siap digunakan.</strong> ` +
           `Paket sudah diunduh di latar belakang dan akan aktif otomatis saat aplikasi dibuka kembali.` +
           renderNotesList(d.notes) +
           `<div class="update-actions">` +
-          `<button type="button" class="primary" id="btnUpdateRestart">Mulai Ulang Sekarang</button>` +
-          `<button type="button" id="btnUpdateDismiss">Nanti Saja</button>` +
+          `<button type="button" class="primary btn-sm" id="btnUpdateRestart">Mulai Ulang Sekarang</button>` +
+          `<button type="button" class="btn-sm" id="btnUpdateDismiss">Nanti Saja</button>` +
           `</div>`;
         updateBanner.classList.remove("hidden");
-        const restartBtn = document.getElementById("btnUpdateRestart");
+        const restartBtn = $("btnUpdateRestart");
         restartBtn.disabled = sessionBusy || runBusy;
         restartBtn.addEventListener("click", async () => {
           restartBtn.disabled = true;
@@ -920,17 +2583,17 @@
             waitForRestart(d.staged_version);
           } catch (e) {
             restartBtn.disabled = sessionBusy || runBusy;
-            alert(e.message);
+            showToast(e.message, "err");
           }
         });
-        document.getElementById("btnUpdateDismiss").addEventListener("click", () => {
+        $("btnUpdateDismiss").addEventListener("click", () => {
           updateBannerDismissed = d.staged_version;
           updateBanner.classList.add("hidden");
         });
       } else if (d.state === "installer_available" || d.state === "installer_downloading" || d.state === "installer_ready") {
         const sizeLabel = formatBytes(d.download_bytes);
         const relUrl = escapeHtml(d.release_url || "https://github.com/Keblinger/pidi-ukp-autofill/releases");
-        updateBanner.className = "alert alert-warn update-banner";
+        updateBanner.className = "strip strip-warn update-banner";
         let body = `<strong>Pembaruan besar v${escapeHtml(d.latest_version)} tersedia${sizeLabel ? ` (${sizeLabel})` : ""}.</strong> ` +
           `Versi ini memperbarui komponen inti aplikasi.` +
           renderNotesList(d.notes);
@@ -942,15 +2605,15 @@
           body += `<div style="margin-top:8px;">${escapeHtml(d.message || "Installer siap dijalankan.")}</div>`;
         } else if (d.frozen) {
           body += `<div class="update-actions">` +
-            `<button type="button" class="primary" id="btnUpdateInstall">Unduh &amp; Pasang</button>` +
-            `<a class="btn" href="${relUrl}" target="_blank" rel="noopener">Halaman Releases</a>` +
+            `<button type="button" class="primary btn-sm" id="btnUpdateInstall">Unduh &amp; Pasang</button>` +
+            `<a class="btn btn-sm" href="${relUrl}" target="_blank" rel="noopener">Halaman Releases</a>` +
             `</div>`;
         } else {
-          body += `<div class="update-actions"><a class="btn" href="${relUrl}" target="_blank" rel="noopener">Unduh dari Releases</a></div>`;
+          body += `<div class="update-actions"><a class="btn btn-sm" href="${relUrl}" target="_blank" rel="noopener">Unduh dari Releases</a></div>`;
         }
         updateBanner.innerHTML = body;
         updateBanner.classList.remove("hidden");
-        const installBtn = document.getElementById("btnUpdateInstall");
+        const installBtn = $("btnUpdateInstall");
         if (installBtn) {
           installBtn.disabled = sessionBusy || runBusy;
           installBtn.addEventListener("click", async () => {
@@ -960,13 +2623,13 @@
               scheduleUpdatePoll(800);
             } catch (e) {
               installBtn.disabled = sessionBusy || runBusy;
-              alert(e.message);
+              showToast(e.message, "err");
             }
           });
         }
       } else if (d.state === "available_source" && d.latest_version) {
         const relUrl = escapeHtml(d.release_url || "https://github.com/Keblinger/pidi-ukp-autofill/releases");
-        updateBanner.className = "alert alert-warn update-banner";
+        updateBanner.className = "strip strip-warn update-banner";
         updateBanner.innerHTML =
           `<strong>Versi baru v${escapeHtml(d.latest_version)} tersedia.</strong> ` +
           `Anda menjalankan mode source; lakukan <code>git pull</code> atau lihat <a href="${relUrl}" target="_blank" rel="noopener">GitHub Releases</a>.` +
@@ -1006,13 +2669,35 @@
     });
 
     (async () => {
-      await loadPrompt();
-      loadCatalog().catch(e => { catalogInfo.textContent = e.message; });
-      refreshSession();
-      pollRunStatus();
-      loadUpdateStatus();
+      const [, , , , , entriesData] = await Promise.all([
+        loadPrompt().catch(() => {}),
+        loadCatalog().catch((e) => { catalogInfo.textContent = e.message; }),
+        refreshSession(),
+        pollRunStatus().catch(() => null),
+        loadUpdateStatus(),
+        api("/api/entries").catch(() => ({ loaded: false })),
+      ]);
+
+      if (entriesData && entriesData.loaded) {
+        activeData = entriesData;
+        renderEntries(entriesData);
+      }
+
+      if (runBusy) {
+        goToStep(3);
+      } else if (hasLoadedEntries()) {
+        goToStep(2);
+        const hasIcdError = (entriesData.entries || []).some((e) =>
+          (e.validation?.errors || []).some((err) => String(err).startsWith("Tinjau ICD-10"))
+        );
+        if (hasIcdError && catalog.length > 0 && !sessionBusy) {
+          runVerifyIcd({ silentToast: true });
+        }
+      } else {
+        goToStep(1);
+      }
+
       setTimeout(loadUpdateStatus, 5000);
-      renderEntries(await api("/api/entries"));
     })();
   </script>
 </body>

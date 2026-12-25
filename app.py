@@ -520,7 +520,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/run":
             payload = _load_active_payload()
             if not payload or not payload.get("entries"):
-                self._send_json(400, {"error": "Upload file Excel/CSV terlebih dahulu di Langkah 2."})
+                self._send_json(400, {"error": "Upload file Excel/CSV terlebih dahulu."})
                 return
 
             body = self._read_json_body()
