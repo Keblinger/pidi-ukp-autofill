@@ -30,7 +30,7 @@ def _page(request, auth: dict, number: int) -> dict:
         raise RuntimeError("Koneksi untuk cek riwayat UKP gagal. Periksa jaringan dan coba lagi.") from None
     try:
         if response.status in (401, 403):
-            raise RuntimeError("Sesi portal tidak aktif. Login ulang di Langkah 3.")
+            raise RuntimeError("Sesi portal tidak aktif. Silakan login ulang.")
         if response.status != 200:
             raise RuntimeError(f"Cek riwayat UKP gagal (HTTP {response.status}).")
         return response.json()["data"]
@@ -41,7 +41,7 @@ def _page(request, auth: dict, number: int) -> dict:
 def fetch_visits(request, auth: dict) -> PortalVisits:
     """Reject a partial snapshot, including empty intermediate or repeated pages."""
     if not auth:
-        raise RuntimeError("Sesi portal tidak terbaca. Login ulang di Langkah 3.")
+        raise RuntimeError("Sesi portal tidak terbaca. Silakan login ulang.")
     visits: PortalVisits = {}
     ids = set()
     expected = None

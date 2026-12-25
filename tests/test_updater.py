@@ -326,6 +326,42 @@ class TestUpdaterSecurityAndStaging(unittest.TestCase):
             self.assertEqual(st2["tier"], "installer")
             self.assertEqual(st2["latest_version"], "1.2.0")
 
+    def test_auto_check_runs_on_every_launch_without_interval_throttle(self) -> None:
+        manifest_url = "https://github.com/Keblinger/pidi-ukp-autofill/releases/latest/download/update-manifest.json"
+        manifest = {
+            "schema_version": 1,
+            "version": "1.1.0",
+            "notes": [],
+            "min_runtime": 1,
+            "app_payload": None,
+            "installers": {},
+        }
+        calls = 0
+
+        class _CountingOpener:
+            def open(self, req, timeout=15):  # noqa: ARG002
+                nonlocal calls
+                calls += 1
+                return _FakeResponse(json.dumps(manifest).encode("utf-8"))
+
+        with (
+            patch.object(runtime_config, "UPDATE_PUBLIC_KEY", self.pub_hex),
+            patch("core.updater._build_opener", return_value=_CountingOpener()),
+        ):
+            mgr = UpdateManager(
+                updates_dir=self.updates,
+                current_version="1.1.0",
+                runtime_abi=1,
+                frozen=True,
+                manifest_url=manifest_url,
+            )
+            st1 = mgr.check_and_stage(force=False)
+            st2 = mgr.check_and_stage(force=False)
+
+        self.assertEqual(st1["state"], "up_to_date")
+        self.assertEqual(st2["state"], "up_to_date")
+        self.assertEqual(calls, 2)
+
     def test_launcher_auto_rollback_on_exception_and_crash_loop(self) -> None:
         bundled = self.root / "bundled"
         (bundled / "core").mkdir(parents=True)

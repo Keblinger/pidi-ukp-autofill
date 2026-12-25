@@ -214,7 +214,7 @@ def _navigate_to_ukp_add_form(page) -> None:
     if "/peserta/ukp" not in page.url or "ukpAdd" in page.url:
         page.goto(HOME_URL, wait_until="networkidle", timeout=45000)
         if not _is_logged_in(page):
-            raise SessionExpiredError("Sesi login Kemenkes kedaluwarsa. Silakan login ulang di Langkah 3.")
+            raise SessionExpiredError("Sesi login Kemenkes kedaluwarsa. Silakan login ulang.")
 
     ukp_link = page.locator("a:has-text('UKP'), button:has-text('UKP')").first
     if ukp_link.count() == 0 or not ukp_link.is_visible():
@@ -359,7 +359,7 @@ def _select_multi_diagnoses(page, container_selector: str, terms: list[str], fie
         hits = response.json()["data"]["result"]
         exact = [hit for hit in hits if hit["name"].strip().casefold() == term.strip().casefold()]
         if not exact:
-            raise ValueError(f"{field_label}: '{term}' tidak ditemukan persis di API ({len(hits)} hasil). Periksa ICD-10 di Langkah 2.")
+            raise ValueError(f"{field_label}: '{term}' tidak ditemukan persis di API ({len(hits)} hasil). Periksa ICD-10 di tahap Cek Data.")
         if len(exact) > 1:
             raise ValueError(f"{field_label}: '{term}' memiliki beberapa kode. Tinjau langsung di portal.")
 
@@ -584,7 +584,7 @@ def run_batch(
         try:
             auth = open_portal_home(page, timeout=45000)
             if not _is_logged_in(page):
-                raise SessionExpiredError("Belum login ke portal Kemenkes. Silakan login dulu di Langkah 3.")
+                raise SessionExpiredError("Belum login ke portal Kemenkes. Silakan login terlebih dahulu.")
 
             selected = candidates
             if mode != "dry-run":

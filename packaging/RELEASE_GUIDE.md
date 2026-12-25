@@ -72,7 +72,7 @@ git push origin v1.2.0
 ```
 
 ### Apa yang Terjadi di Komputer User?
-- Saat user membuka aplikasi, aplikasi diam-diam memeriksa `releases/latest/download/update-manifest.json` (throttle otomatis tiap 4 jam, tanpa memicu batas rate limit GitHub API).
+- Saat user membuka aplikasi, aplikasi otomatis diam-diam memeriksa `releases/latest/download/update-manifest.json` setiap kali aplikasi dibuka (tanpa jeda tunggu beberapa jam dan tanpa memicu batas rate limit GitHub API).
 - Paket `pidi-app-1.1.X.zip` (~300 KB) diunduh diam-diam di background, dicek SHA-256, tanda tangan Ed25519, zip-slip, dan `py_compile`.
 - Saat user **membuka aplikasi berikutnya** (atau klik **Mulai Ulang Sekarang** di banner hijau), versi baru langsung aktif tanpa kehilangan sesi login Kemenkes maupun rekap Excel.
 - Jika versi baru gagal start, `launcher.py` otomatis **rollback** ke versi sebelumnya dan menandai versi rusak agar tidak crash-loop.
