@@ -88,10 +88,24 @@ class TestUIFlow(unittest.TestCase):
                 expect(page.locator("#stepBtn2")).to_be_disabled()
                 expect(page.locator("#stepBtn3")).to_be_disabled()
 
+                # 1b. Branding & night mode toggle persist across reload
+                expect(page.locator("header")).not_to_contain_text("RS Kemenkes")
+                expect(page.locator("#btnLogin")).to_have_text("Login Logbook")
+                expect(page.locator("#btnLoginGate")).to_have_text("Login Logbook")
+                expect(page.locator("footer")).to_contain_text("By Keblinger")
+                expect(page.locator("footer")).not_to_contain_text("Lokal & Open-Source")
+                page.locator("#btnThemeToggle").click()
+                expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+                page.reload()
+                expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+                page.locator("#btnThemeToggle").click()
+                expect(page.locator("html")).to_have_attribute("data-theme", "light")
+
                 # 2. AI modal opens, loads prompt, closes with Escape
                 page.locator("#btnOpenAiModal").click()
                 expect(page.locator("#aiModal")).to_be_visible()
                 expect(page.locator("#promptPreview")).to_contain_text("Diagnosis_Utama_ICD10")
+                expect(page.locator("#promptPreview")).to_contain_text("icd10_portal.csv")
                 page.keyboard.press("Escape")
                 expect(page.locator("#aiModal")).to_be_hidden()
 

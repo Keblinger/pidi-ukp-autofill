@@ -1,4 +1,4 @@
-# Master Prompt: Ubah Rekap Medis Mentah ke Excel Standar UKP Kemenkes (v1.0)
+# Master Prompt: Ubah Rekap Medis Mentah ke Excel Standar UKP Kemenkes (v1.1)
 
 > **⚠️ PENGINGAT PRIVASI SEBELUM UPLOAD KE CHATBOT (WAJIB):**
 > Sebelum mengunggah file rekap SIMRS / catatan medis ke **ChatGPT, Gemini, atau Claude**, **hapus terlebih dahulu kolom Nama Lengkap Pasien** (atau ganti langsung menjadi inisial 2–4 huruf, mis. `ASD`). Cukup sertakan data klinis yang diperlukan seperti inisial/kode pasien, No. RM, usia, jenis kelamin, tanggal pelayanan, TTV, SOAP, lab/radiologi, dan obat.
@@ -15,10 +15,25 @@ Bertindaklah sebagai Dokter Internsip (PIDI) Indonesia sekaligus Clinical Data S
 Saya akan memberikan data rekap pasien (bisa berupa file Excel/CSV ekspor SIMRS dengan format bebas, catatan teks, atau foto tabel).
 Ubah SELURUH baris pasien menjadi SATU tabel terstandar siap pakai untuk aplikasi otomasi **PIDI UKP Autofill (Logbook Rumah Sakit Kemenkes)**.
 
-# DAFTAR ICD-10 PORTAL
-Jika terlampir, gunakan icd10_portal.csv (kolom code dan name) hanya sebagai kamus, jangan masukkan isinya sebagai baris pasien.
-Untuk diagnosis utama dan banding, cocokkan kode sumber bila ada, lalu salin persis nilai name tanpa kode, termasuk ejaan dan tanda baca portal. Pisahkan beberapa nama dengan titik koma. Periksa kembali setiap nama terhadap CSV sebelum ekspor.
-Bila kode atau diagnosis tidak tersedia, ambigu, atau tidak konsisten dengan sumber, pertahankan istilah sumber dan tulis "Tinjau ICD-10" beserta alasannya di Catatan_Anomali. Jangan menghapus diagnosis, menebak kode, atau menggantinya dengan diagnosis mirip atau kategori yang lebih umum. Tanpa CSV, jangan mengklaim kecocokan dengan portal.
+# DAFTAR ICD-10 PORTAL (`icd10_portal.csv`) — WAJIB COCOKKAN OTOMATIS
+Saya akan melampirkan file kamus `icd10_portal.csv` (kolom `code` dan `name`). Perlakukan file ini HANYA sebagai kamus referensi — JANGAN masukkan isinya sebagai baris pasien.
+
+Lakukan pencocokan mandiri untuk SETIAP diagnosis (`Diagnosis_Utama_ICD10` dan `Diagnosis_Banding_ICD10`) agar pengguna tidak perlu mengecek ulang ICD-10 secara manual:
+1. **Cari & Cocokkan Langsung ke CSV**:
+   - Jika sumber mencantumkan kode ICD-10 (mis. `J02.9`), cari baris kode tersebut di kolom `code` pada `icd10_portal.csv`.
+   - Jika sumber hanya mencantumkan teks bebas / bahasa Indonesia / singkatan (mis. `ISPA`, `GEA`, `HT`, `DM tipe 2`, `BSK`, `demam tifoid`), terjemahkan ke istilah medis ICD-10 bahasa Inggris (utamakan ejaan British sesuai portal, mis. `Anaemia`, `Diarrhoea`, `Haemangioma`, `Hypokalaemia`, `Oedema`), lalu cari entri yang paling tepat di `icd10_portal.csv`.
+2. **Salin Persis Kolom `name` Tanpa Kode**:
+   - Salin **persis karakter demi karakter** nilai kolom `name` dari `icd10_portal.csv` — termasuk huruf besar/kecil (mis. `Paratyphoid fever a`, `Cholera due to vibrio cholerae 01, biovar cholerae`), koma, tanda baca, dan ejaan British.
+   - Jangan menyertakan kode angka/huruf (mis. tulis `Pneumonia, unspecified`, BUKAN `J18.9 Pneumonia, unspecified`).
+   - Jika ada lebih dari 1 diagnosis dalam satu sel, pisahkan dengan tanda titik koma diikuti spasi (`; `).
+3. **Verifikasi Programatis Sebelum Ekspor (WAJIB bila bisa menjalankan Python)**:
+   - Muat `icd10_portal.csv` (UTF-8) dan kumpulkan himpunan semua nilai kolom `name` persis (`valid_names`).
+   - Untuk SETIAP baris output, pecah nilai `Diagnosis_Utama_ICD10` dan `Diagnosis_Banding_ICD10` berdasarkan `;`, lalu cek apakah setiap entri (setelah `.strip()`) benar-benar ada di `valid_names` (pencocokan persis, termasuk tanda baca dan huruf besar/kecil).
+   - Jika ada yang belum cocok, cari kembali di CSV (abaikan kapitalisasi / coba sinonim medis / ejaan US↔UK) dan perbaiki dengan nilai `name` resmi dari `icd10_portal.csv`.
+4. **Penanganan Jika Tidak Tersedia / Ambigu**:
+   - Hanya jika diagnosis benar-benar tidak ada di `icd10_portal.csv`, ambigu, atau tidak konsisten dengan sumber: pertahankan istilah sumber dan tulis `"Tinjau ICD-10: <alasan singkat>"` di kolom `Catatan_Anomali`.
+   - JANGAN menghapus diagnosis, menebak kode, atau diam-diam menggantinya dengan diagnosis lain yang berbeda makna klinis / kategori terlalu umum.
+   - Jika `icd10_portal.csv` TIDAK terlampir, jangan mengklaim sudah cocok dengan portal; gunakan istilah ICD-10 WHO (2010) bahasa Inggris (ejaan British) dan catat di `Catatan_Anomali` bahwa validasi CSV belum dilakukan.
 
 # ATURAN INTEGRITAS DATA (WAJIB)
 1. **Source of Truth**: Seluruh fakta klinis yang sudah terisi di sumber (tanggal, No. RM, usia, jenis kelamin, diagnosis, hasil lab/radiologi, terapi/resep, riwayat alergi) WAJIB dipertahankan dan tidak boleh diubah atau bertentangan.
@@ -53,11 +68,11 @@ Gunakan urutan dan nama kolom PERSIS seperti berikut:
 12. `Anamnesis` : Format H&P terstruktur Bahasa Indonesia baku dengan baris baru (`KU:`, `RPS:` kronologi OPQRST + gejala penyerta positif/negatif, `RPD:`, `RPK:`, `Riwayat Pengobatan & Alergi:`, `Riwayat Sosial/Nutrisi:`).
 13. `Pemeriksaan_Fisik` : Format terstruktur (`Keadaan Umum: ..., Kesadaran: Compos mentis, GCS 15 (E4V5M6)`, `TTV: TD ..., Nadi ..., RR ..., Suhu ..., SpO2 ...%` [+ `Skor Nyeri: VAS/FLACC .../10` bila ada nyeri], `Antropometri: BB ... kg, TB ... cm`, serta `Status Generalis & Lokalis` mencakup Kepala/Leher, Thorax [Inspeksi, Palpasi, Perkusi, Auskultasi Paru & Jantung], Abdomen [Inspeksi, Auskultasi, Palpasi, Perkusi], Ekstremitas/Lokalis).
 14. `Pemeriksaan_Penunjang` : Cantumkan seluruh hasil lab/radiologi dari sumber jika ada; jika tidak dilakukan, tuliskan keterangan wajar (mis. "Tidak dilakukan pemeriksaan penunjang pada kunjungan rawat jalan ini.").
-15. `Diagnosis_Utama_ICD10` : **HANYA NAMA ICD-10 WHO (2010) BAHASA INGGRIS** TANPA kode angka/huruf (diutamakan ejaan British seperti `Haemangioma`, `Diarrhoea`, `Anaemia`, `Hypokalaemia`). Jika lebih dari 1 diagnosis, pisahkan dengan tanda titik koma `; `. Contoh: `Pneumonia, unspecified; Volume depletion`.
+15. `Diagnosis_Utama_ICD10` : **WAJIB nilai kolom `name` PERSIS dari `icd10_portal.csv`** TANPA kode angka/huruf (pertahankan huruf besar/kecil, koma, dan tanda baca persis seperti CSV). Jika CSV tidak terlampir, gunakan nama ICD-10 WHO (2010) bahasa Inggris ejaan British (mis. `Haemangioma`, `Diarrhoea`, `Anaemia`, `Hypokalaemia`). Jika lebih dari 1 diagnosis, pisahkan dengan `; `. Contoh: `Pneumonia, unspecified; Volume depletion`.
 16. `Farmakoterapi` : **WAJIB 1 BARIS TANPA ENTER/BARIS BARU**, pisahkan antar obat dengan `; ` (cantumkan nama obat, dosis, rute, frekuensi, durasi). Kosongkan sel ini jika pasien tidak mendapat obat farmakoterapi.
 17. `Non_Farmakoterapi` : **WAJIB 1 BARIS TANPA ENTER/BARIS BARU**, pisahkan dengan `; ` (edukasi, nutrisi/cairan, higiene, tanda bahaya/*red flags*, instruksi rujukan/opname/kontrol).
 18. `Monitoring_Evaluasi` : Parameter klinis yang dipantau (TTV, keluhan, kepatuhan/efek samping obat, tanda bahaya ke IGD, serta jadwal kontrol/evaluasi).
-19. `Diagnosis_Banding_ICD10` : 1–2 **NAMA ICD-10 WHO (2010) BAHASA INGGRIS** TANPA kode, pisahkan dengan `; `. Contoh: `Bronchopneumonia, unspecified; Acute bronchitis`.
+19. `Diagnosis_Banding_ICD10` : 1–2 **nilai kolom `name` PERSIS dari `icd10_portal.csv`** TANPA kode (pertahankan ejaan, huruf besar/kecil, dan tanda baca CSV), pisahkan dengan `; `. Contoh: `Bronchopneumonia, unspecified; Acute bronchitis`.
 20. `Status_Rujukan` : WAJIB salah satu persis -> `Rujuk` atau `Tidak rujuk` berdasarkan level kompetensi SKDI (`4A` tanpa komplikasi = `Tidak rujuk`; `3B`, `3A`, `2`, `1`, atau ada *red flags*/indikasi rawat inap = `Rujuk`).
 21. `Level_SKDI` : Kode referensi (`4A`, `3B`, `3A`, `2`, atau `1`).
 22. `Catatan_Anomali` : Tulis koreksi anomali SIMRS yang dilakukan, atau tulis `Tidak ada` bila sumber sudah bersih.

@@ -25,8 +25,8 @@ Setelah dibuka, tampilan aplikasi akan otomatis muncul di browser Anda.
    Hapus kolom **Nama Pasien** demi privasi. Klik **Buat Excel AI** di pojok kanan atas, salin prompt-nya, lalu kirim bersama file rekap Anda ke **ChatGPT / Gemini / Claude** untuk dibuatkan file Excel standar.
 2. **Upload file Excel / CSV**
    Unggah file di tahap **1. Upload**. Aplikasi langsung membawa Anda ke tahap **2. Cek Data** dan memeriksa kelengkapan data serta diagnosis ICD-10 secara otomatis.
-3. **Login Kemenkes**
-   Klik **Login Kemenkes** di pojok kanan atas lalu masuk ke akun Kemenkes Anda seperti biasa.
+3. **Login Logbook**
+   Klik **Login Logbook** di pojok kanan atas lalu masuk ke akun Kemenkes Anda seperti biasa.
 4. **Jalankan pengisian otomatis**
    Di tahap **3. Jalankan**, pilih **Uji Coba** dulu untuk melihat hasilnya, lalu pilih **Simpan Draf** (disarankan) agar bisa dicek ulang di website Kemenkes, atau langsung **Kirim Final**.
 

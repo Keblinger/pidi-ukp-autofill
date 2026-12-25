@@ -4,16 +4,36 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PIDI UKP Autofill — Logbook Kemenkes (RS)</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("pidi-theme");
+        var theme = saved === "dark" || saved === "light"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {}
+    })();
+  </script>
   <style>
     :root {
+      color-scheme: light;
       --teal: #0f766e;
       --teal-dark: #115e59;
       --teal-mid: #0d9488;
+      --teal-text: #115e59;
+      --teal-link: #0f766e;
       --teal-soft: #f0fdfa;
       --teal-border: #99f6e4;
       --bg: #f8fafc;
       --card: #ffffff;
+      --topbar-bg: rgba(255, 255, 255, 0.94);
       --surface: #f1f5f9;
+      --table-hover: #fbfdfe;
+      --auto-list-bg: rgba(255, 255, 255, 0.72);
+      --auto-list-border: rgba(15, 23, 42, 0.08);
+      --note-more-hover: #e2e8f0;
+      --modal-backdrop: rgba(15, 23, 42, 0.45);
       --text: #0f172a;
       --muted: #475569;
       --subtle: #64748b;
@@ -31,11 +51,57 @@
       --err-text: #991b1b;
       --err-border: #fecaca;
       --err-dot: #ef4444;
+      --filter-active-bg: #0f172a;
+      --filter-active-text: #ffffff;
+      --filter-active-cnt-bg: rgba(255, 255, 255, 0.22);
       --radius: 14px;
       --radius-sm: 9px;
       --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
       --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
       --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.16);
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --teal: #0f766e;
+      --teal-dark: #115e59;
+      --teal-mid: #14b8a6;
+      --teal-text: #5eead4;
+      --teal-link: #2dd4bf;
+      --teal-soft: rgba(20, 184, 166, 0.14);
+      --teal-border: rgba(45, 212, 191, 0.35);
+      --bg: #0b1220;
+      --card: #111a2b;
+      --topbar-bg: rgba(17, 26, 43, 0.92);
+      --surface: #1b273d;
+      --table-hover: #162236;
+      --auto-list-bg: rgba(11, 18, 32, 0.55);
+      --auto-list-border: rgba(148, 163, 184, 0.18);
+      --note-more-hover: #2a3a56;
+      --modal-backdrop: rgba(2, 6, 23, 0.72);
+      --text: #e2e8f0;
+      --muted: #cbd5e1;
+      --subtle: #94a3b8;
+      --border: #24324a;
+      --border-strong: #334663;
+      --ok-bg: rgba(16, 185, 129, 0.14);
+      --ok-text: #6ee7b7;
+      --ok-border: rgba(52, 211, 153, 0.35);
+      --ok-dot: #34d399;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-text: #fcd34d;
+      --warn-border: rgba(251, 191, 36, 0.35);
+      --warn-dot: #fbbf24;
+      --err-bg: rgba(239, 68, 68, 0.14);
+      --err-text: #fca5a5;
+      --err-border: rgba(248, 113, 113, 0.35);
+      --err-dot: #f87171;
+      --filter-active-bg: #e2e8f0;
+      --filter-active-text: #0f172a;
+      --filter-active-cnt-bg: rgba(15, 23, 42, 0.14);
+      --shadow-xs: 0 1px 2px rgba(2, 6, 23, 0.35);
+      --shadow-sm: 0 2px 10px rgba(2, 6, 23, 0.45);
+      --shadow-lg: 0 24px 60px rgba(2, 6, 23, 0.65);
     }
 
     * { box-sizing: border-box; }
@@ -59,7 +125,7 @@
       position: sticky;
       top: 0;
       z-index: 40;
-      background: rgba(255, 255, 255, 0.94);
+      background: var(--topbar-bg);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
     }
@@ -192,7 +258,7 @@
       font-weight: 600;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
-      background: #fff;
+      background: var(--card);
       color: var(--text);
       padding: 7px 12px;
       cursor: pointer;
@@ -261,7 +327,7 @@
       border: 0;
       background: transparent;
       padding: 0;
-      color: var(--teal);
+      color: var(--teal-link);
       font-weight: 600;
       font-size: inherit;
       text-decoration: underline;
@@ -270,7 +336,7 @@
     }
     button.link-btn:hover:not(:disabled), a.link-btn:hover {
       background: transparent;
-      color: var(--teal-dark);
+      color: var(--teal-text);
     }
 
     svg.ico {
@@ -395,7 +461,7 @@
       text-overflow: ellipsis;
       line-height: 1.25;
     }
-    .step-btn[aria-current="step"] .step-sub { color: var(--teal-dark); }
+    .step-btn[aria-current="step"] .step-sub { color: var(--teal-text); }
 
     /* Cards */
     .card {
@@ -450,7 +516,7 @@
       flex-wrap: wrap;
       background: var(--teal-soft);
       border: 1px solid var(--teal-border);
-      color: var(--teal-dark);
+      color: var(--teal-text);
       border-radius: 10px;
       padding: 10px 14px;
       margin-bottom: 16px;
@@ -477,9 +543,9 @@
       width: 52px;
       height: 52px;
       border-radius: 14px;
-      background: #fff;
+      background: var(--card);
       border: 1px solid var(--border);
-      color: var(--teal);
+      color: var(--teal-link);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -571,7 +637,7 @@
       font-weight: 500;
     }
     .icd-fix-list {
-      background: #fff;
+      background: var(--card);
       border-top: 1px solid var(--warn-border);
     }
     .icd-fix-row {
@@ -627,9 +693,9 @@
     .icd-auto-list {
       margin: 6px 0 0;
       padding: 8px 10px;
-      background: rgba(255, 255, 255, 0.72);
+      background: var(--auto-list-bg);
       border-radius: 8px;
-      border: 1px solid rgba(15, 23, 42, 0.08);
+      border: 1px solid var(--auto-list-border);
       color: var(--text);
     }
 
@@ -639,7 +705,7 @@
       padding: 7px 10px;
       border: 1px solid var(--border-strong);
       border-radius: 8px;
-      background: #fff;
+      background: var(--card);
       color: var(--text);
     }
 
@@ -664,15 +730,15 @@
       font-size: 12.5px;
       font-weight: 600;
       border: 1px solid var(--border);
-      background: #fff;
+      background: var(--card);
       color: var(--muted);
       gap: 6px;
     }
     .filter-chip:hover:not(.active) { background: var(--surface); }
     .filter-chip.active {
-      background: var(--text);
-      border-color: var(--text);
-      color: #fff;
+      background: var(--filter-active-bg);
+      border-color: var(--filter-active-bg);
+      color: var(--filter-active-text);
     }
     .filter-chip .cnt {
       display: inline-flex;
@@ -688,18 +754,18 @@
       font-variant-numeric: tabular-nums;
     }
     .filter-chip.active .cnt {
-      background: rgba(255, 255, 255, 0.22);
-      color: #fff;
+      background: var(--filter-active-cnt-bg);
+      color: var(--filter-active-text);
     }
     .filter-chip.is-ok .cnt { background: var(--ok-bg); color: var(--ok-text); }
-    .filter-chip.is-ok.active { background: var(--ok-text); border-color: var(--ok-text); }
-    .filter-chip.is-ok.active .cnt { background: rgba(255, 255, 255, 0.22); color: #fff; }
+    .filter-chip.is-ok.active { background: var(--ok-text); border-color: var(--ok-text); color: var(--card); }
+    .filter-chip.is-ok.active .cnt { background: rgba(255, 255, 255, 0.22); color: inherit; }
     .filter-chip.is-warn .cnt { background: var(--warn-bg); color: var(--warn-text); }
-    .filter-chip.is-warn.active { background: var(--warn-text); border-color: var(--warn-text); }
-    .filter-chip.is-warn.active .cnt { background: rgba(255, 255, 255, 0.22); color: #fff; }
+    .filter-chip.is-warn.active { background: var(--warn-text); border-color: var(--warn-text); color: var(--card); }
+    .filter-chip.is-warn.active .cnt { background: rgba(255, 255, 255, 0.22); color: inherit; }
     .filter-chip.is-err .cnt { background: var(--err-bg); color: var(--err-text); }
-    .filter-chip.is-err.active { background: var(--err-text); border-color: var(--err-text); }
-    .filter-chip.is-err.active .cnt { background: rgba(255, 255, 255, 0.22); color: #fff; }
+    .filter-chip.is-err.active { background: var(--err-text); border-color: var(--err-text); color: var(--card); }
+    .filter-chip.is-err.active .cnt { background: rgba(255, 255, 255, 0.22); color: inherit; }
 
     .ref-summary {
       font-size: 12px;
@@ -715,7 +781,7 @@
       overflow-x: auto;
       max-height: 400px;
       overflow-y: auto;
-      background: #fff;
+      background: var(--card);
     }
     table {
       width: 100%;
@@ -742,7 +808,7 @@
       z-index: 1;
       border-bottom: 1px solid var(--border);
     }
-    tbody tr:hover { background: #fbfdfe; }
+    tbody tr:hover { background: var(--table-hover); }
     .cell-patient { display: flex; flex-direction: column; gap: 1px; }
     .cell-patient strong { font-size: 13px; }
     .cell-sub { font-size: 11px; color: var(--subtle); }
@@ -770,7 +836,7 @@
     .note-more-btn {
       border: 0;
       background: var(--surface);
-      color: var(--teal-dark);
+      color: var(--teal-text);
       font-size: 10.5px;
       font-weight: 700;
       padding: 1px 6px;
@@ -778,7 +844,7 @@
       margin-left: 4px;
       cursor: pointer;
     }
-    .note-more-btn:hover { background: #e2e8f0; }
+    .note-more-btn:hover { background: var(--note-more-hover); }
     .notes-expanded {
       margin: 5px 0 0;
       padding-left: 14px;
@@ -817,7 +883,7 @@
       display: flex;
       gap: 10px;
       align-items: flex-start;
-      background: #fff;
+      background: var(--card);
       transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
     }
     .mode-card:hover { border-color: var(--border-strong); background: var(--bg); }
@@ -840,7 +906,7 @@
     }
     .mode-card strong { font-size: 14px; color: var(--text); }
     .mode-card .mode-desc { font-size: 12px; color: var(--subtle); line-height: 1.35; }
-    .mode-card.active .mode-desc { color: var(--teal-dark); }
+    .mode-card.active .mode-desc { color: var(--teal-text); }
 
     .run-action-bar {
       display: flex;
@@ -942,7 +1008,7 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       overflow: hidden;
-      background: #fff;
+      background: var(--card);
       text-decoration: none;
       color: var(--muted);
       font-size: 11.5px;
@@ -1001,7 +1067,7 @@
       position: fixed;
       inset: 0;
       z-index: 80;
-      background: rgba(15, 23, 42, 0.45);
+      background: var(--modal-backdrop);
       backdrop-filter: blur(2px);
       display: flex;
       align-items: center;
@@ -1014,7 +1080,7 @@
       max-height: calc(100vh - 32px);
       display: flex;
       flex-direction: column;
-      background: #fff;
+      background: var(--card);
       border-radius: 16px;
       box-shadow: var(--shadow-lg);
       border: 1px solid var(--border);
@@ -1064,13 +1130,13 @@
       padding: 9px 0;
       font-size: 12.5px;
       font-weight: 600;
-      color: var(--teal);
+      color: var(--teal-link);
       user-select: none;
     }
     .prompt-details pre {
       margin: 0 0 12px;
       padding: 10px;
-      background: #fff;
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 8px;
       font-size: 11px;
@@ -1095,7 +1161,7 @@
       border-radius: 10px;
       max-height: 270px;
       overflow-y: auto;
-      background: #fff;
+      background: var(--card);
     }
     .catalog-hit-meta {
       padding: 6px 12px;
@@ -1109,7 +1175,7 @@
       border: 0;
       border-bottom: 1px solid var(--border);
       border-radius: 0;
-      background: #fff;
+      background: var(--card);
       padding: 9px 12px;
       display: flex;
       align-items: center;
@@ -1133,7 +1199,7 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11.5px;
       font-weight: 700;
-      color: var(--teal-dark);
+      color: var(--teal-text);
       background: var(--teal-soft);
       padding: 1px 6px;
       border-radius: 5px;
@@ -1234,7 +1300,6 @@
         </div>
         <div class="brand-text">
           <h1 class="brand-title">PIDI UKP Autofill</h1>
-          <span class="brand-tag">RS Kemenkes</span>
         </div>
       </div>
 
@@ -1248,13 +1313,17 @@
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
             Kamus ICD-10
           </button>
+          <button type="button" class="icon-btn ghost" id="btnThemeToggle" title="Aktifkan mode malam" aria-label="Aktifkan mode malam" aria-pressed="false">
+            <svg class="ico" id="icoMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <svg class="ico hidden" id="icoSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          </button>
         </div>
 
         <span class="divider-v" aria-hidden="true"></span>
 
         <div class="account-strip">
           <span id="sessionBadge" class="session-badge warn" role="status"><span class="dot" aria-hidden="true"></span><span id="sessionBadgeText">Memeriksa…</span></span>
-          <button type="button" class="btn-sm primary" id="btnLogin">Login Kemenkes</button>
+          <button type="button" class="btn-sm primary" id="btnLogin">Login Logbook</button>
           <button type="button" class="icon-btn hidden" id="btnCheckSession" title="Cek ulang status login" aria-label="Cek ulang status login">
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
           </button>
@@ -1404,7 +1473,7 @@
         </span>
         <span style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn-sm hidden" id="btnCheckSessionGate">Cek Status</button>
-          <button type="button" class="btn-sm primary" id="btnLoginGate">Login Kemenkes</button>
+          <button type="button" class="btn-sm primary" id="btnLoginGate">Login Logbook</button>
         </span>
       </div>
 
@@ -1498,7 +1567,7 @@
   <footer>
     <span id="appVersion">PIDI UKP Autofill</span>
     <span class="footer-sep">•</span>
-    <span>Lokal &amp; Open-Source</span>
+    <span>By Keblinger</span>
     <span class="footer-sep">•</span>
     <button type="button" class="link-btn" id="btnCheckUpdate">Cek pembaruan</button>
     <span id="updateCheckNote"></span>
@@ -1613,6 +1682,33 @@
     let verifyBusy = false;
 
     const $ = (id) => document.getElementById(id);
+
+    /* Theme (Light / Dark) */
+    function applyTheme(theme, persist = false) {
+      const next = theme === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      const isDark = next === "dark";
+      const btn = $("btnThemeToggle");
+      if (btn) {
+        const label = isDark ? "Aktifkan mode terang" : "Aktifkan mode malam";
+        btn.setAttribute("title", label);
+        btn.setAttribute("aria-label", label);
+        btn.setAttribute("aria-pressed", String(isDark));
+      }
+      const icoMoon = $("icoMoon");
+      const icoSun = $("icoSun");
+      if (icoMoon) icoMoon.classList.toggle("hidden", isDark);
+      if (icoSun) icoSun.classList.toggle("hidden", !isDark);
+      if (persist) {
+        try { localStorage.setItem("pidi-theme", next); } catch {}
+      }
+    }
+
+    applyTheme(document.documentElement.getAttribute("data-theme") || "light", false);
+    $("btnThemeToggle").addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      applyTheme(current === "dark" ? "light" : "dark", true);
+    });
 
     async function api(url, opts = {}) {
       const res = await fetch(url, opts);
