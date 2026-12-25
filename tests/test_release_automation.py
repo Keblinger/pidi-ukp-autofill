@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import py_compile
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -194,6 +196,25 @@ class ReleaseAutomationTests(unittest.TestCase):
             vf.write_text('"""doc"""\nAPP_VERSION = "1.1.0"\n', encoding="utf-8")
             RESOLVE_MOD.set_version_in_file(vf, "1.1.1")
             self.assertIn('APP_VERSION = "1.1.1"', vf.read_text(encoding="utf-8"))
+
+    def test_set_version_invalidates_same_second_pyc_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            vf = Path(tmp) / "tmp_ver_mod.py"
+            vf.write_text('"""doc"""\nAPP_VERSION = "1.1.0"\n', encoding="utf-8")
+            pyc_path = Path(importlib.util.cache_from_source(str(vf)))
+            py_compile.compile(str(vf), cfile=str(pyc_path), doraise=True)
+            self.assertTrue(pyc_path.is_file())
+
+            RESOLVE_MOD.set_version_in_file(vf, "1.1.1")
+            self.assertFalse(pyc_path.exists())
+
+            proc = subprocess.run(
+                [sys.executable, "-c", f"import sys; sys.path.insert(0, {tmp!r}); import tmp_ver_mod; print(tmp_ver_mod.APP_VERSION)"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.stdout.strip(), "1.1.1")
 
     def test_fetch_previous_installers_resigns_valid_and_rejects_tampered(self) -> None:
         seed, pub = ed25519.generate_keypair()

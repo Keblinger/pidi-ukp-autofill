@@ -235,6 +235,20 @@ def resolve_release(
     }
 
 
+def _invalidate_pyc_cache(source_file: Path) -> None:
+    """Remove cached .pyc files so same-second same-size writes are never shadowed."""
+    pycache_dir = source_file.parent / "__pycache__"
+    candidates: list[Path] = [source_file.with_suffix(".pyc")]
+    if pycache_dir.is_dir():
+        candidates.extend(pycache_dir.glob(f"{source_file.stem}.*.pyc"))
+        candidates.extend(pycache_dir.glob(f"{source_file.stem}.pyc"))
+    for pyc_path in candidates:
+        try:
+            pyc_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 def set_version_in_file(version_file: Path, new_version: str) -> None:
     """Update APP_VERSION assignment inside a core/version.py file."""
     target = new_version.strip()
@@ -244,6 +258,7 @@ def set_version_in_file(version_file: Path, new_version: str) -> None:
     if count != 1:
         raise SystemExit(f"Gagal memperbarui APP_VERSION di {version_file} (match={count}).")
     version_file.write_text(updated, encoding="utf-8")
+    _invalidate_pyc_cache(version_file)
 
 
 def _filter_commit_subjects(subjects: Iterable[str]) -> list[str]:
