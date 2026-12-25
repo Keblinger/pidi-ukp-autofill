@@ -14,7 +14,7 @@ from runtime_config import (
     UPDATE_PUBLIC_KEY,
 )
 
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 
 _SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$", flags=re.ASCII)
 
